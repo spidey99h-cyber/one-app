@@ -72,7 +72,9 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w -r -e class in.pugalvel.one.MergeControlsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb root > adbroot.txt 2>&1 || true
+            adb wait-for-device
+            adb shell am instrument -w -r -e class in.pugalvel.one.MergeControlsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 & IP=$!; sleep 15; PID=$(adb shell pidof in.pugalvel.one | tr -d '\r'); if [ -n "$PID" ]; then timeout 10 adb shell debuggerd -b "$PID" > merge_native.txt 2>&1 || true; fi; wait "$IP" || true; cat instrument.txt
             adb exec-out screencap -p > after_tests.png
             adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
             adb exec-out run-as in.pugalvel.one cat files/merge_controls.txt > merge_controls.txt || true
@@ -115,6 +117,8 @@ jobs:
             container_matrix.txt
             merge_controls.txt
             merge_attempt.txt
+            merge_native.txt
+            adbroot.txt
             merge_mix_controls.txt
             mkv_webm_diagnostic.txt
             mkv_frames.md5
