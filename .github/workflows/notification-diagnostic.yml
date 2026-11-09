@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v40u.zip -d src
+          unzip -q 1-one-app-source-v40v.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -103,6 +103,7 @@ jobs:
             adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillRecoveryTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_recovery.txt || true
             grep -q 'OK (1 test)' processkill_recovery.txt
             adb exec-out screencap -p > after_tests.png
+            adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
             timeout 30 adb logcat -d > logcat_full.txt || true
             # Pull the in-test screen captures (tool back bar, result screen,
             # settings, converter advanced) written by ScreenshotInstrumentedTest.
@@ -138,6 +139,7 @@ jobs:
             icon_unmasked.png
             icon_masked.png
             instrument.txt
+            container_matrix.txt
             logcat_full.txt
             permission_before.txt
             permission_after.txt
