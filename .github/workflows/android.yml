@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-26-one-app-source-v40c.zip -d src
+          unzip -q 2-one-app-source-v40d.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -49,6 +49,20 @@ jobs:
       - name: Assemble debug APK
         working-directory: src/ONE
         run: gradle --no-daemon assembleDebug
+
+      - name: Build unsigned release APK and bundle (no store upload)
+        working-directory: src/ONE
+        run: gradle --no-daemon assembleRelease bundleRelease
+
+      - name: Upload unsigned release prep
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-unsigned-release-prep
+          path: |
+            src/ONE/app/build/outputs/apk/release/*unsigned.apk
+            src/ONE/app/build/outputs/bundle/release/*.aab
+            src/ONE/app/build/outputs/mapping/release/mapping.txt
+          retention-days: 7
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
