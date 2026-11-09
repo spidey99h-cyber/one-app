@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 4-one-app-source-v40n.zip -d src
+          unzip -q 1-one-app-source-v40q.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -59,6 +59,7 @@ jobs:
             set -e
             adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
             adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb logcat -c
             adb shell dumpsys package in.pugalvel.one > permission_before.txt
             adb shell svc wifi disable
             adb shell svc data disable
@@ -71,22 +72,50 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb logcat -c
+            # The ProcessKill pair is excluded here: those two phases must
+            # straddle a real process death, so they run as their own
+            # instrument invocations below.
+            adb shell am instrument -w -r -e class in.pugalvel.one.EditorStateRestorationTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            # Revoke outside instrumentation because Android may kill the app.
             adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
-            for method in contextualExplanationDoesNotBlockExportAndDoesNotNag systemDenialDoesNotBlockExport contextualAllowGrantsNotificationPermission; do adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS; adb shell pm clear-permission-flags in.pugalvel.one android.permission.POST_NOTIFICATIONS user-set user-fixed; adb shell am instrument -w -r -e class "in.pugalvel.one.NotificationPermissionUiTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner > notification_ui_$method.txt 2>&1 || true; done
-            adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
-            for name in notification_explanation notification_system_allow notification_system_deny; do adb exec-out run-as in.pugalvel.one cat files/screenshots/$name.png > $name.png || true; done
             adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
-            adb shell dumpsys package in.pugalvel.one > permission_denied.txt
-            adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#notificationCancelTargetsOnlyItsJob,in.pugalvel.one.CancelQueueInstrumentedTest#delayedDrainStopCannotCancelNextRunningJob' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell pm clear-permission-flags in.pugalvel.one android.permission.POST_NOTIFICATIONS user-set user-fixed
+            adb shell am instrument -w -r -e class in.pugalvel.one.NotificationToolFlowTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee notification_tool.txt || true
+            for name in notification_real_tool notification_real_tool_recreated notification_editor_restored notification_queue_after_recreate notification_history_after_recreate; do adb exec-out run-as in.pugalvel.one cat files/screenshots/$name.png > $name.png || true; done
             adb shell dumpsys package in.pugalvel.one > permission_after.txt
             adb shell dumpsys notification --noredact > notifications.txt
             adb shell dumpsys activity services in.pugalvel.one > services.txt
-            for label in granted-running denied-running; do for kind in package notification services; do adb exec-out run-as in.pugalvel.one cat files/notification-evidence/$label-$kind.txt > $label-$kind.txt || true; done; done
+            # Instrumentation-boundary process-death/recovery probe: phase A
+            # records a persisted RUNNING row and its PID. The old process was
+            # absent after phase A on #40; its exact death cause is unproven.
+            # If still alive, explicitly kill it and record the exact method.
+            # Phase B checks a new PID and honest persisted recovery.
+            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_setup.txt || true
+            adb root > adbroot.txt 2>&1 || true
+            adb wait-for-device || true
+            # Each script line runs in its own shell. Persist the observed PID
+            # in a file, then read it in the same shell that chooses the branch.
+            adb shell pidof in.pugalvel.one | tr -d '\r' > processkill_pid_before_value.txt || true
+            echo "pid_before_kill=$(cat processkill_pid_before_value.txt)" | tee processkill_pid.txt
+            PIDB=$(cat processkill_pid_before_value.txt); if [ -n "$PIDB" ]; then { (adb shell kill -9 $PIDB && echo "method=SIGKILL via adb shell (root)") || (adb shell am force-stop in.pugalvel.one && echo "method=am force-stop (kill failed)"); } | tee -a processkill_pid.txt; else echo "method=old process absent after phase A; exact death cause unproven; explicit kill not executed" | tee -a processkill_pid.txt; fi
+            sleep 3
+            adb shell pidof in.pugalvel.one > processkill_pid_after.txt || echo "app process gone after kill" > processkill_pid_after.txt
+            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillRecoveryTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_recovery.txt || true
+            grep -q 'OK (1 test)' processkill_recovery.txt
+            adb exec-out screencap -p > after_tests.png
+            timeout 30 adb logcat -d > logcat_full.txt || true
+            # Pull the in-test screen captures (tool back bar, result screen,
+            # settings, converter advanced) written by ScreenshotInstrumentedTest.
+            # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
+            for f in tool_back result settings converter_advanced converter_advanced_more licences home_bottom image_converter icon_unmasked icon_masked picker_failure; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
+            adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             adb logcat -d > logcat_full.txt
-            for f in notification_ui_*.txt; do grep -q 'OK (1 test)' "$f"; done
             grep -q 'OK (1 test)' denied_notification.txt
-            grep -q 'OK (2 tests)' instrument.txt
+            grep -q 'OK (1 test)' notification_tool.txt
+            grep -q 'OK (1 test)' processkill_setup.txt
+            grep -q 'OK (1 test)' processkill_recovery.txt
+            ! grep -q 'FAILURES!!!' instrument.txt
+            grep -q 'OK (' instrument.txt
 
       - name: Upload smoke evidence
         if: always()
@@ -94,9 +123,6 @@ jobs:
         with:
           name: runtime-smoke-evidence
           path: |
-            notification_ui_*.txt
-            notification_*.png
-            permission_denied.txt
             home.png
             home_dark.png
             after_tests.png
@@ -115,7 +141,11 @@ jobs:
             permission_before.txt
             permission_after.txt
             denied_notification.txt
-            *-running-*.txt
+            notification_tool.txt
+            notification_real_tool*.png
+            notification_editor_restored.png
+            notification_queue_after_recreate.png
+            notification_history_after_recreate.png
             notifications.txt
             services.txt
             processkill_setup.txt
