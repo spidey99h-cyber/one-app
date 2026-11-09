@@ -75,7 +75,7 @@ jobs:
             # The ProcessKill pair is excluded here: those two phases must
             # straddle a real process death, so they run as their own
             # instrument invocations below.
-            adb shell am instrument -w -r -e class in.pugalvel.one.EditorStateRestorationTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell am instrument -w -r -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             # Revoke outside instrumentation because Android may kill the app.
             adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
             adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
@@ -154,4 +154,139 @@ jobs:
             processkill_recovery.txt
             processkill_pid.txt
             processkill_pid_after.txt
+          retention-days: 7
+
+
+  # Diagnostic only: unchanged 2560M, same15-test core; 0vs90sec boot settling.
+  memory-16k:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 35
+            ram: 2560
+            settle: 0
+          - api: 35
+            ram: 2560
+            settle: 90
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack ONE source
+        run: |
+          mkdir -p src
+          unzip -q 1-one-app-source-v40r.zip -d src
+          ls src/ONE
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Build test APKs (x86_64 so the emulator runs native libs directly)
+        working-directory: src/ONE
+        run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
+
+      - name: Record APK build evidence
+        run: |
+          ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
+          sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - name: Enable KVM and verify host support
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [ -e /dev/kvm ]; then echo "KVM present: hardware acceleration available"; else echo "KVM MISSING: emulator will be slow or fail"; fi
+          ls -l /dev/kvm || true
+
+      - name: Run core smoke on 16 KB page-size emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis_ps16k
+          ram-size: ${{ matrix.ram }}M
+          heap-size: 512M
+          disk-size: 6000M
+          script: |
+            set -e
+            adb shell cat /proc/uptime > uptime_boot.txt
+            adb shell ps -A -o PID,PPID,RSS,NAME > processes_boot.txt
+            adb shell dumpsys meminfo > global_memory_boot.txt
+            sleep ${{ matrix.settle }}
+            adb shell cat /proc/uptime > uptime_install.txt
+            adb shell ps -A -o PID,PPID,RSS,NAME > processes_install.txt
+            adb shell dumpsys meminfo > global_memory_install.txt
+            adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            # Continuous logcat from BEFORE instrumentation: a mid-run process
+            # crash is always captured (the #38 evidence gap was a post-hoc dump
+            # against an already-terminated emulator).
+            adb root > adbroot16k.txt 2>&1 || true
+            adb wait-for-device
+            adb shell cat /proc/meminfo > device_memory_before.txt
+            adb shell getconf PAGE_SIZE > page_size.txt
+            cat ~/.android/avd/*/config.ini > avd_config.txt || true
+            adb logcat -c || true
+            nohup adb logcat -v threadtime > logcat16k_live.txt & echo $! > logcat_pid.txt
+            nohup bash src/ONE/ci/capture-memory.sh > memory16k.txt 2>&1 & echo $! > memory_pid.txt
+            nohup bash -c 'while true; do date -u +%FT%TZ; adb shell cat /proc/uptime; adb shell ps -A -o PID,PPID,RSS,NAME; adb shell cat /proc/meminfo; adb shell cat /proc/pressure/memory; sleep 5; done' > system_memory_live.txt 2>&1 & echo $! > system_pid.txt
+            set -o pipefail
+            adb shell am instrument -w -r -e class in.pugalvel.one.OfflineExportInstrumentedTest,in.pugalvel.one.ContentUriInputInstrumentedTest,in.pugalvel.one.QueueFlowInstrumentedTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument16k.txt || true
+            # Tombstone capture BEFORE the emulator is terminated, in-script.
+            adb root > /dev/null 2>&1 || true
+            adb wait-for-device || true
+            adb shell ls /data/tombstones > tombstones16k_list.txt 2>&1 || true
+            for t in $(adb shell ls /data/tombstones 2>/dev/null | tr -d '\r' | head -5); do echo "=== $t ===" >> tombstones16k.txt; adb exec-out cat /data/tombstones/$t 2>/dev/null | head -c 20000 >> tombstones16k.txt; done || true
+            adb shell dumpsys activity exit-info in.pugalvel.one > exit_info16k.txt 2>&1 || true
+            adb shell cat /proc/meminfo > device_memory_after.txt
+            kill $(cat system_pid.txt) 2>/dev/null || true
+            kill $(cat memory_pid.txt) 2>/dev/null || true
+            kill $(cat logcat_pid.txt) 2>/dev/null || true
+            ! grep -q 'FAILURES!!!' instrument16k.txt
+            grep -q 'OK (' instrument16k.txt
+
+      - name: Diagnose failed 16 KB run
+        if: failure()
+        run: |
+          echo '=== instrument16k.txt ==='
+          cat instrument16k.txt || true
+          echo '=== recent logcat ==='
+          timeout 20 adb logcat -d -t 300 || true
+
+      - name: Upload 16 KB smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-diagnostic-api${{ matrix.api }}-${{ matrix.ram }}-settle${{ matrix.settle }}
+          if-no-files-found: ignore
+          path: |
+            instrument16k.txt
+            logcat16k_live.txt
+            memory16k.txt
+            system_memory_live.txt
+            uptime_*.txt
+            processes_*.txt
+            global_memory_*.txt
+            exit_info16k.txt
+            device_memory_before.txt
+            device_memory_after.txt
+            page_size.txt
+            avd_config.txt
+            tombstones16k.txt
+            tombstones16k_list.txt
+            cancel16k_summary.txt
+            cancel16k_crashes.txt
           retention-days: 7
