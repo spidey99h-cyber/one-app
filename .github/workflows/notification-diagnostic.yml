@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41c.zip -d src
+          unzip -q 1-one-app-source-v41d.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -75,7 +75,7 @@ jobs:
             # The ProcessKill pair is excluded here: those two phases must
             # straddle a real process death, so they run as their own
             # instrument invocations below.
-            adb shell am instrument -w -r -e class 'in.pugalvel.one.BackendCauseInstrumentedTest#distinguishMkvRemuxAndWebmDecode' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell am instrument -w -r -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest,in.pugalvel.one.BackendCauseInstrumentedTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             # Revoke outside instrumentation because Android may kill the app.
             adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
             adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
