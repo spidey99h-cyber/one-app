@@ -1,5 +1,4 @@
 name: ONE manual build
-
 on:
   workflow_dispatch:
 
@@ -14,32 +13,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unpack source
+      - name: Unpack ONE source
         run: |
-          mkdir -p src
-          unzip -q 1-one-app-source.zip -d src
+          unzip -q 2-one-app-source-v2.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: 17
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.6.0"
 
       - name: Run unit tests
         working-directory: src/ONE
-        run: gradle --no-daemon testDebugUnitTest
+        run: ./gradlew testDebugUnitTest --no-daemon
 
-      - name: Assemble debug APK
+      - name: Build debug APK
         working-directory: src/ONE
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: one-debug-apk
