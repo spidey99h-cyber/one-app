@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-one-app-source-v40h.zip -d src
+          unzip -q 4-one-app-source-v40i.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -72,7 +72,7 @@ jobs:
             adb shell cmd uimode night no
             adb shell am instrument -w in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             adb exec-out screencap -p > after_tests.png
-            adb logcat -d > logcat_full.txt || true
+            timeout 30 adb logcat -d > logcat_full.txt || true
             # Pull the in-test screen captures (tool back bar, result screen,
             # settings, converter advanced) written by ScreenshotInstrumentedTest.
             # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
@@ -117,7 +117,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-one-app-source-v40h.zip -d src
+          unzip -q 4-one-app-source-v40i.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -173,7 +173,7 @@ jobs:
           echo '=== instrument16k.txt ==='
           cat instrument16k.txt || true
           echo '=== recent logcat ==='
-          adb logcat -d -t 300 || true
+          timeout 20 adb logcat -d -t 300 || true
 
       - name: Upload 16 KB smoke evidence
         if: always()
