@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41e.zip -d src
+          unzip -q 1-one-app-source-v41f.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -105,6 +105,7 @@ jobs:
             adb exec-out screencap -p > after_tests.png
             adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
             adb exec-out run-as in.pugalvel.one cat files/merge_controls.txt > merge_controls.txt || true
+            adb exec-out run-as in.pugalvel.one cat files/merge_attempt.txt > merge_attempt.txt || true
             adb exec-out run-as in.pugalvel.one cat files/merge_mix_controls.txt > merge_mix_controls.txt || true
             adb exec-out run-as in.pugalvel.one cat files/screenshots/mkv_webm_diagnostic.txt > mkv_webm_diagnostic.txt || true
             adb exec-out run-as in.pugalvel.one cat files/screenshots/mkv_frames.md5 > mkv_frames.md5 || true
@@ -146,6 +147,7 @@ jobs:
             instrument.txt
             container_matrix.txt
             merge_controls.txt
+            merge_attempt.txt
             merge_mix_controls.txt
             mkv_webm_diagnostic.txt
             mkv_frames.md5
