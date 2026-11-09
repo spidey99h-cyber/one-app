@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 14-one-app-source-v32.zip -d src
+          unzip -q 15-one-app-source-v33.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -71,7 +71,7 @@ jobs:
             # Pull the in-test screen captures (tool back bar, result screen,
             # settings, converter advanced) written by ScreenshotInstrumentedTest.
             # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
-            for f in tool_back result settings converter_advanced; do adb exec-out run-as in.pugalvel.one cat /storage/emulated/0/Android/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
+            for f in tool_back result settings converter_advanced; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
 
