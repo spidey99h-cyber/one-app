@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 5-one-app-source-v40n2.zip -d src
+          unzip -q 6-one-app-source-v40o.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -140,6 +140,8 @@ jobs:
             denied_notification.txt
             notification_tool.txt
             notification_real_tool*.png
+            notification_queue_after_recreate.png
+            notification_history_after_recreate.png
             notifications.txt
             services.txt
             processkill_setup.txt
@@ -155,7 +157,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ram: [2560, 4096]
+        include:
+          - api: 35
+            ram: 2560
+          - api: 35
+            ram: 4096
+          - api: 36
+            ram: 2560
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -165,7 +173,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 5-one-app-source-v40n2.zip -d src
+          unzip -q 6-one-app-source-v40o.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -199,7 +207,7 @@ jobs:
       - name: Run core smoke on 16 KB page-size emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis_ps16k
           ram-size: ${{ matrix.ram }}M
@@ -255,7 +263,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: runtime-smoke-evidence-16k-${{ matrix.ram }}
+          name: runtime-smoke-evidence-16k-api${{ matrix.api }}-${{ matrix.ram }}
           if-no-files-found: ignore
           path: |
             instrument16k.txt
