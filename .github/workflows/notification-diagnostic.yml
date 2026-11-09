@@ -1,0 +1,125 @@
+name: ONE notification diagnostic
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack ONE source
+        run: |
+          mkdir -p src
+          unzip -q 4-one-app-source-v40n.zip -d src
+          ls src/ONE
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Build test APKs (x86_64 so the emulator runs native libs directly)
+        working-directory: src/ONE
+        run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
+
+      - name: Record APK build evidence
+        run: |
+          ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
+          sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - name: Enable KVM and verify host support
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [ -e /dev/kvm ]; then echo "KVM present: hardware acceleration available"; else echo "KVM MISSING: emulator will be slow or fail"; fi
+          ls -l /dev/kvm || true
+
+      - name: Run offline export + UI smoke on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          heap-size: 512M
+          disk-size: 9000M
+          script: |
+            set -e
+            adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell dumpsys package in.pugalvel.one > permission_before.txt
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell am start -n in.pugalvel.one/.MainActivity
+            sleep 10
+            adb exec-out screencap -p > home.png
+            adb shell cmd uimode night yes
+            sleep 3
+            adb shell am start -n in.pugalvel.one/.MainActivity
+            sleep 6
+            adb exec-out screencap -p > home_dark.png
+            adb shell cmd uimode night no
+            adb logcat -c
+            adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
+            for method in contextualExplanationDoesNotBlockExportAndDoesNotNag systemDenialDoesNotBlockExport contextualAllowGrantsNotificationPermission; do adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS; adb shell pm clear-permission-flags in.pugalvel.one android.permission.POST_NOTIFICATIONS user-set user-fixed; adb shell am instrument -w -r -e class "in.pugalvel.one.NotificationPermissionUiTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner > notification_ui_$method.txt 2>&1 || true; done
+            adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
+            for name in notification_explanation notification_system_allow notification_system_deny; do adb exec-out run-as in.pugalvel.one cat files/screenshots/$name.png > $name.png || true; done
+            adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
+            adb shell dumpsys package in.pugalvel.one > permission_denied.txt
+            adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#notificationCancelTargetsOnlyItsJob,in.pugalvel.one.CancelQueueInstrumentedTest#delayedDrainStopCannotCancelNextRunningJob' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell dumpsys package in.pugalvel.one > permission_after.txt
+            adb shell dumpsys notification --noredact > notifications.txt
+            adb shell dumpsys activity services in.pugalvel.one > services.txt
+            for label in granted-running denied-running; do for kind in package notification services; do adb exec-out run-as in.pugalvel.one cat files/notification-evidence/$label-$kind.txt > $label-$kind.txt || true; done; done
+            adb logcat -d > logcat_full.txt
+            for f in notification_ui_*.txt; do grep -q 'OK (1 test)' "$f"; done
+            grep -q 'OK (1 test)' denied_notification.txt
+            grep -q 'OK (2 tests)' instrument.txt
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-smoke-evidence
+          path: |
+            notification_ui_*.txt
+            notification_*.png
+            permission_denied.txt
+            home.png
+            home_dark.png
+            after_tests.png
+            tool_back.png
+            result.png
+            settings.png
+            converter_advanced.png
+            converter_advanced_more.png
+            licences.png
+            home_bottom.png
+            image_converter.png
+            icon_unmasked.png
+            icon_masked.png
+            instrument.txt
+            logcat_full.txt
+            permission_before.txt
+            permission_after.txt
+            denied_notification.txt
+            *-running-*.txt
+            notifications.txt
+            services.txt
+            processkill_setup.txt
+            processkill_recovery.txt
+            processkill_pid.txt
+            processkill_pid_after.txt
+          retention-days: 7
