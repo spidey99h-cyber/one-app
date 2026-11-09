@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 5-one-app-source-v5.zip -d src
+          unzip -q 7-one-app-source-v7.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -54,6 +54,8 @@ jobs:
             set -e
             adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
             adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
             adb shell am start -n in.pugalvel.one/.MainActivity
             sleep 10
             adb exec-out screencap -p > home.png
