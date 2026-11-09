@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v40q.zip -d src
+          unzip -q 1-one-app-source-v40r.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -109,7 +109,7 @@ jobs:
             # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
             for f in tool_back result settings converter_advanced converter_advanced_more licences home_bottom image_converter icon_unmasked icon_masked picker_failure; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
-            adb logcat -d > logcat_full.txt
+            timeout 30 adb logcat -d > logcat_full.txt || true
             grep -q 'OK (1 test)' denied_notification.txt
             grep -q 'OK (1 test)' notification_tool.txt
             grep -q 'OK (1 test)' processkill_setup.txt
@@ -142,6 +142,8 @@ jobs:
             permission_after.txt
             denied_notification.txt
             notification_tool.txt
+            picker_failure.png
+            picker_dump.xml
             notification_real_tool*.png
             notification_editor_restored.png
             notification_queue_after_recreate.png
