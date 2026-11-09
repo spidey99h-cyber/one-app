@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q one-app-source-v40j.zip -d src
+          unzip -q one-app-source-v40k.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -70,7 +70,10 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            # The ProcessKill pair is excluded here: those two phases must
+            # straddle a real process death, so they run as their own
+            # instrument invocations below.
+            adb shell am instrument -w -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             # Process-kill/restart proof: phase A leaves a REAL export running
             # with a persisted RUNNING row; we then kill the app process for real
             # (SIGKILL via adb root, force-stop fallback) and phase B verifies in
@@ -79,8 +82,14 @@ jobs:
             grep -q 'OK (1 test)' processkill_setup.txt
             adb root > adbroot.txt 2>&1 || true
             adb wait-for-device || true
+            # NOTE: am instrument's teardown normally kills the app process the
+            # moment phase A ends (observed on #40: pid gone 1.4s after the test).
+            # That teardown death is a REAL process death with the RUNNING row
+            # persisted mid-export, and phase B verifies it via /proc. The kill
+            # below only fires if the process somehow survives teardown; the
+            # exact method is recorded, never implied.
             PIDB=$(adb shell pidof in.pugalvel.one | tr -d '\r'); echo "pid_before_kill=$PIDB" | tee processkill_pid.txt
-            if [ -n "$PIDB" ]; then { (adb shell kill -9 $PIDB && echo "method=SIGKILL via adb shell (root)") || (adb shell am force-stop in.pugalvel.one && echo "method=am force-stop (kill failed)"); } | tee -a processkill_pid.txt; else (adb shell am force-stop in.pugalvel.one && echo "method=am force-stop (no pid found)") | tee -a processkill_pid.txt; fi
+            if [ -n "$PIDB" ]; then { (adb shell kill -9 $PIDB && echo "method=SIGKILL via adb shell (root)") || (adb shell am force-stop in.pugalvel.one && echo "method=am force-stop (kill failed)"); } | tee -a processkill_pid.txt; else echo "method=process already ended by post-instrumentation teardown (real process death; kill step not needed)" | tee -a processkill_pid.txt; fi
             sleep 3
             adb shell pidof in.pugalvel.one > processkill_pid_after.txt || echo "app process gone after kill" > processkill_pid_after.txt
             adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillRecoveryTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_recovery.txt || true
@@ -135,7 +144,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q one-app-source-v40j.zip -d src
+          unzip -q one-app-source-v40k.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -184,7 +193,7 @@ jobs:
             # crash is always captured (the #38 evidence gap was a post-hoc dump
             # against an already-terminated emulator).
             adb logcat -c || true
-            nohup adb logcat -v threadtime > logcat16k_live.txt &
+            nohup adb logcat -v threadtime > logcat16k_live.txt & echo $! > logcat_pid.txt
             set -o pipefail
             adb shell am instrument -w -r -e class in.pugalvel.one.OfflineExportInstrumentedTest,in.pugalvel.one.ContentUriInputInstrumentedTest,in.pugalvel.one.QueueFlowInstrumentedTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument16k.txt || true
             # Cancel-path recurrence experiment: 10 extra samples of the test that
@@ -199,7 +208,7 @@ jobs:
             adb wait-for-device || true
             adb shell ls /data/tombstones > tombstones16k_list.txt 2>&1 || true
             for t in $(adb shell ls /data/tombstones 2>/dev/null | tr -d '\r' | head -5); do echo "=== $t ===" >> tombstones16k.txt; adb exec-out cat /data/tombstones/$t 2>/dev/null | head -c 20000 >> tombstones16k.txt; done || true
-            pkill -f "logcat -v threadtime" || true
+            kill $(cat logcat_pid.txt) 2>/dev/null || true
             ! grep -q 'FAILURES!!!' instrument16k.txt
             grep -q 'OK (' instrument16k.txt
 
