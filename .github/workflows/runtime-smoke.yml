@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v40e.zip -d src
+          unzip -q 1-one-app-source-v40f.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -33,6 +33,11 @@ jobs:
       - name: Build test APKs (x86_64 so the emulator runs native libs directly)
         working-directory: src/ONE
         run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
+
+      - name: Record APK build evidence
+        run: |
+          ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
+          sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
       - name: Enable KVM and verify host support
         run: |
@@ -112,7 +117,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v40e.zip -d src
+          unzip -q 1-one-app-source-v40f.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -129,6 +134,11 @@ jobs:
       - name: Build test APKs (x86_64 so the emulator runs native libs directly)
         working-directory: src/ONE
         run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
+
+      - name: Record APK build evidence
+        run: |
+          ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
+          sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
       - name: Enable KVM and verify host support
         run: |
@@ -152,9 +162,18 @@ jobs:
             adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell svc wifi disable
             adb shell svc data disable
-            adb shell am instrument -w -e class in.pugalvel.one.OfflineExportInstrumentedTest,in.pugalvel.one.ContentUriInputInstrumentedTest,in.pugalvel.one.QueueFlowInstrumentedTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument16k.txt || true
+            set -o pipefail
+            adb shell am instrument -w -r -e class in.pugalvel.one.OfflineExportInstrumentedTest,in.pugalvel.one.ContentUriInputInstrumentedTest,in.pugalvel.one.QueueFlowInstrumentedTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument16k.txt || true
             ! grep -q 'FAILURES!!!' instrument16k.txt
             grep -q 'OK (' instrument16k.txt
+
+      - name: Diagnose failed 16 KB run
+        if: failure()
+        run: |
+          echo '=== instrument16k.txt ==='
+          cat instrument16k.txt || true
+          echo '=== recent logcat ==='
+          adb logcat -d -t 300 || true
 
       - name: Upload 16 KB smoke evidence
         if: always()
