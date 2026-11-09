@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 16-one-app-source-v15.zip -d src
+          unzip -q 17-one-app-source-v16.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -65,11 +65,11 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
+            adb shell am instrument -w in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb exec-out screencap -p > after_tests.png
+            adb logcat -d > logcat_full.txt || true
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
-            adb exec-out screencap -p > after_tests.png
-            adb logcat -d -t 300 > logcat_tail.txt || true
 
       - name: Upload smoke evidence
         if: always()
@@ -81,5 +81,5 @@ jobs:
             home_dark.png
             after_tests.png
             instrument.txt
-            logcat_tail.txt
+            logcat_full.txt
           retention-days: 7
