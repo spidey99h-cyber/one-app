@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 15-one-app-source-v14.zip -d src
+          unzip -q 16-one-app-source-v15.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -66,6 +66,8 @@ jobs:
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
             adb shell am instrument -w in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
+            ! grep -q 'FAILURES!!!' instrument.txt
+            grep -q 'OK (' instrument.txt
             adb exec-out screencap -p > after_tests.png
             adb logcat -d -t 300 > logcat_tail.txt || true
 
