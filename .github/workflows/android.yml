@@ -18,6 +18,9 @@ jobs:
           mkdir -p src
           unzip -q 1-one-app-source-v41bs.zip -d src
           ls src/ONE
+          sha256sum 1-one-app-source-v41bs.zip | tee source_binding.txt
+          echo "23e0154e0f525a7b1595d355a5b6ac6796a31f5c391058e4634784ff01f95842  1-one-app-source-v41bs.zip" | sha256sum -c -
+          echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -66,10 +69,28 @@ jobs:
         working-directory: src/ONE
         run: gradle --no-daemon assembleRelease bundleRelease
 
+      - name: Record candidate build identities
+        if: always()
+        run: |
+          find src/ONE/app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' -o -name 'mapping.txt' \) -print -exec sha256sum {} \; -exec stat -c '%s bytes %n' {} \; | tee build_identities.txt
+
+      - name: Upload build verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-build-verification-evidence
+          if-no-files-found: error
+          path: |
+            source_binding.txt
+            build_identities.txt
+            src/ONE/app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7
+
       - name: Upload unsigned release prep
         uses: actions/upload-artifact@v4
         with:
           name: one-unsigned-release-prep
+          if-no-files-found: error
           path: |
             src/ONE/app/build/outputs/apk/release/*unsigned.apk
             src/ONE/app/build/outputs/bundle/release/*.aab
@@ -80,5 +101,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: one-debug-apk
+          if-no-files-found: error
           path: src/ONE/app/build/outputs/apk/debug/*.apk
           retention-days: 7
