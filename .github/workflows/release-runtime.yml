@@ -58,6 +58,7 @@ jobs:
 
       - name: Minified-class ownership evidence (which APK keeps/removes runner classes)
         if: always()
+        working-directory: src/ONE
         run: |
           # Evidence for runner-startup NoClassDefFoundError attribution: R8
           # mapping files list every class present in each output; absence =
@@ -83,6 +84,7 @@ jobs:
               done
             done
           done
+          cp class_ownership.txt "$GITHUB_WORKSPACE/class_ownership.txt"
           true
 
       - name: Sign release APKs with the pinned test key (private verification only, no release key)
