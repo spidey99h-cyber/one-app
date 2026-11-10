@@ -62,21 +62,33 @@ jobs:
         run: |
           # Evidence for runner-startup NoClassDefFoundError attribution: R8
           # mapping files list every class present in each output; absence =
-          # removed from that APK. Never fails the build.
+          # removed from that APK. Missing evidence files FAIL this step
+          # (never emit misleading ABSENT lines for paths that do not exist).
           ls app/build/outputs/mapping/ | tee class_ownership.txt
-          for m in app/build/outputs/mapping/*/mapping.txt; do
+          maps=$(ls app/build/outputs/mapping/*/mapping.txt 2>/dev/null)
+          if [ -z "$maps" ]; then
+            echo "EVIDENCE-MISSING: no mapping.txt under app/build/outputs/mapping" | tee -a class_ownership.txt
+            cp class_ownership.txt "$GITHUB_WORKSPACE/class_ownership.txt"
+            exit 1
+          fi
+          for m in $maps; do
             echo "== $m ==" | tee -a class_ownership.txt
             for c in 'kotlin.LazyKt ->' 'androidx.test.platform.io.TestDirCalculator ->' 'androidx.tracing.Trace ->'; do
               if grep -qF "$c" "$m"; then echo "PRESENT: $c" | tee -a class_ownership.txt; else echo "ABSENT: $c" | tee -a class_ownership.txt; fi
             done
           done
-          for a in app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk; do
-            [ -f "$a" ] && echo "APK $a" | tee -a class_ownership.txt && unzip -l "$a" | grep -E 'classes[0-9]*\.dex' | tee -a class_ownership.txt
+          apks=$(ls app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk 2>/dev/null)
+          if [ -z "$apks" ]; then
+            echo "EVIDENCE-MISSING: no release or androidTest release APKs under app/build/outputs/apk" | tee -a class_ownership.txt
+            cp class_ownership.txt "$GITHUB_WORKSPACE/class_ownership.txt"
+            exit 1
+          fi
+          for a in $apks; do
+            echo "APK $a" | tee -a class_ownership.txt && unzip -l "$a" | grep -E 'classes[0-9]*\.dex' | tee -a class_ownership.txt
           done
           # Actual-DEX evidence (mapping files can omit merged/optimized classes):
           # grep the dex string tables for the exact class descriptors.
-          for a in app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk; do
-            [ -f "$a" ] || continue
+          for a in $apks; do
             for d in $(unzip -Z1 "$a" | grep -E 'classes[0-9]*\.dex'); do
               for c in 'Lkotlin/LazyKt;' 'Landroidx/test/platform/io/TestDirCalculator;' 'Landroidx/tracing/Trace;'; do
                 n=$(unzip -p "$a" "$d" | grep -a -c "$c" || true)
@@ -85,7 +97,6 @@ jobs:
             done
           done
           cp class_ownership.txt "$GITHUB_WORKSPACE/class_ownership.txt"
-          true
 
       - name: Sign release APKs with the pinned test key (private verification only, no release key)
         run: |
