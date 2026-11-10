@@ -166,17 +166,9 @@ jobs:
             # run 42857968303 evidence - and keep their scope on debug builds).
             # Each assertion group has its own invocation and result file.
             # Cold reopen is forced externally after export instrumentation exits.
-            for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do
-              adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_${method}.txt || true
-            done
+            for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_${method}.txt || true; done
             adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties rel34_reopen.properties || true
-            OLD_PID=$(sed -n 's/^pid=//p' rel34_reopen.properties | tr -d '\r')
-            { echo "witnessPID=$OLD_PID"
-              echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"
-              adb shell am force-stop in.pugalvel.one
-              echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"
-              if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi
-            } | tee rel34_process_boundary.txt
+            OLD_PID=$(sed -n 's/^pid=//p' rel34_reopen.properties | tr -d '\r'); { echo "witnessPID=$OLD_PID"; echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"; adb shell am force-stop in.pugalvel.one; echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"; if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi; } | tee rel34_process_boundary.txt
             adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t4_coldReopenKeepsCompletedExport.txt || true
             adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t5_midExportCancelLeavesNoOutputAndNoCrash.txt || true
             cat rel34_t[1-5]_*.txt > rel34_blackbox.txt
@@ -210,17 +202,9 @@ jobs:
             # run 42857968303 evidence - and keep their scope on debug builds).
             # Each assertion group has its own invocation and result file.
             # Cold reopen is forced externally after export instrumentation exits.
-            for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do
-              adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_${method}.txt || true
-            done
+            for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_${method}.txt || true; done
             adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties rel35_reopen.properties || true
-            OLD_PID=$(sed -n 's/^pid=//p' rel35_reopen.properties | tr -d '\r')
-            { echo "witnessPID=$OLD_PID"
-              echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"
-              adb shell am force-stop in.pugalvel.one
-              echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"
-              if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi
-            } | tee rel35_process_boundary.txt
+            OLD_PID=$(sed -n 's/^pid=//p' rel35_reopen.properties | tr -d '\r'); { echo "witnessPID=$OLD_PID"; echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"; adb shell am force-stop in.pugalvel.one; echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"; if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi; } | tee rel35_process_boundary.txt
             adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t4_coldReopenKeepsCompletedExport.txt || true
             adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t5_midExportCancelLeavesNoOutputAndNoCrash.txt || true
             cat rel35_t[1-5]_*.txt > rel35_blackbox.txt
@@ -259,6 +243,5 @@ jobs:
             rel35_shots
             rel35_relbb_evidence.txt
           retention-days: 14
-
 
 
