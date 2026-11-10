@@ -1,6 +1,6 @@
-name: ONE focused trim scroll interaction
+name: ONE bw compile and transfer regression harness
 on:
-  workflow_dispatch:
+  workflow_dispatch: null
 permissions:
   contents: read
 jobs:
@@ -8,69 +8,62 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify exact candidate and unpack
-        run: |
-          echo 'f43d79a7dd3e4fa45da98f44dc9bc36469bde9972afacf8274c570a2a5c1cfac  2-one-app-source-v41bu.zip' | sha256sum -c -
-          sha256sum 2-one-app-source-v41bu.zip > source_binding.txt
-          echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
-          mkdir -p src
-          unzip -q 2-one-app-source-v41bu.zip -d src
-          df -h | tee resource_before.txt
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.6.0'
-      - name: Decode approved private test signing key
-        env:
-          ONE_DEBUG_KEYSTORE_B64: ${{ secrets.ONE_DEBUG_KEYSTORE_B64 }}
-        run: |
-          test -n "$ONE_DEBUG_KEYSTORE_B64"
-          printf '%s' "$ONE_DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/one-debug.keystore"
-          echo "ONE_DEBUG_KEYSTORE=$RUNNER_TEMP/one-debug.keystore" >> "$GITHUB_ENV"
-      - name: Unit tests and debug instrumentation build
-        working-directory: src/ONE
-        run: gradle --no-daemon -Pabis=x86_64 testDebugUnitTest assembleDebug assembleDebugAndroidTest
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: API34 real direction interaction regression
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: default
-          heap-size: 512M
-          disk-size: 8000M
-          script: |
-            adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
-            adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb logcat -c
-            adb shell am instrument -w -r -e class in.pugalvel.one.TrimScrollInteractionInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee trim_runtime.txt
-            mkdir -p trim_shots
-            adb shell run-as in.pugalvel.one ls files | tee trim_files.txt
-            for f in $(adb shell run-as in.pugalvel.one ls files | tr -d '\r' | grep '^trim_'); do adb exec-out run-as in.pugalvel.one cat "files/$f" > "trim_shots/$f"; done
-            adb logcat -d -t 3000 > trim_logcat.txt
-            grep -q 'OK (2 tests)' trim_runtime.txt
-            test -s trim_shots/trim_guard_evidence.txt
-            for f in control_before control_after guard_before guard_after horizontal tap accessibility; do test -s "trim_shots/trim_$f.png"; done
-      - name: Upload focused evidence even on failure
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: trim-direction-focused-evidence
-          retention-days: 7
-          if-no-files-found: error
-          path: |
-            source_binding.txt
-            resource_before.txt
-            trim_runtime.txt
-            trim_logcat.txt
-            trim_files.txt
-            trim_shots/
-            src/ONE/app/build/test-results/testDebugUnitTest/*.xml
+    - uses: actions/checkout@v4
+    - name: Verify exact candidate and unpack
+      run: 'echo ''d1c459c35b44200dff010df7582b080afe1282f811f354c216464516ed90e44d  2-one-app-source-v41bw.zip''
+        | sha256sum -c -
+
+        sha256sum 2-one-app-source-v41bw.zip > source_binding.txt
+
+        echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
+
+        mkdir -p src
+
+        unzip -q 2-one-app-source-v41bw.zip -d src
+
+        df -h | tee resource_before.txt
+
+        '
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: 9.6.0
+    - name: Decode approved private test signing key
+      env:
+        ONE_DEBUG_KEYSTORE_B64: ${{ secrets.ONE_DEBUG_KEYSTORE_B64 }}
+      run: 'test -n "$ONE_DEBUG_KEYSTORE_B64"
+
+        printf ''%s'' "$ONE_DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/one-debug.keystore"
+
+        echo "ONE_DEBUG_KEYSTORE=$RUNNER_TEMP/one-debug.keystore" >> "$GITHUB_ENV"
+
+        '
+    - name: Unit tests and debug instrumentation build
+      working-directory: src/ONE
+      run: gradle --no-daemon -Pabis=x86_64 testDebugUnitTest assembleDebug assembleDebugAndroidTest
+    - name: Bind exact built APKs
+      run: 'cp src/ONE/app/build/outputs/apk/debug/app-debug.apk .
+
+        cp src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+        .
+
+        sha256sum app-debug.apk app-debug-androidTest.apk > apk_sha256.txt
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: bw-split-runtime-apks
+        retention-days: 7
+        path: 'app-debug.apk
+
+          app-debug-androidTest.apk
+
+          apk_sha256.txt
+
+          source_binding.txt
+
+          src/ONE/app/build/test-results/testDebugUnitTest/*.xml'
