@@ -103,7 +103,10 @@ jobs:
         target: google_apis
         heap-size: 512M
         disk-size: 6000M
-        script: 'adb install -r transfer/app-debug.apk
+        script: '{ adb shell getprop ro.product.cpu.abilist; adb shell getprop ro.dalvik.vm.native.bridge; adb shell getprop
+          ro.enable.native.bridge.exec; } | tee emulator_abi.txt
+
+          adb install -r transfer/app-debug.apk
 
           adb install -r transfer/app-debug-androidTest.apk
 
@@ -166,6 +169,8 @@ jobs:
 
           selected_logcat.txt
 
-          selected_shots/'
+          selected_shots/
+
+          emulator_abi.txt'
 'on':
   workflow_dispatch: null
