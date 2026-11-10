@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-30-one-app-source-v41bc.zip -d src
+          unzip -q 4-one-app-source-v41bd.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -42,9 +42,17 @@ jobs:
             echo "No ONE_DEBUG_KEYSTORE_B64 secret; using default per-run debug key"
           fi
 
+      - name: Verify release androidTest task availability (fail fast before emulator legs)
+        working-directory: src/ONE
+        run: |
+          gradle --no-daemon -Pabis=x86_64 -PtestBuildType=release tasks --all > /tmp/tasks.txt
+          for t in assembleRelease assembleReleaseAndroidTest; do
+            if grep -q "^$t " /tmp/tasks.txt || grep -q "^$t$" /tmp/tasks.txt; then echo "$t available"; else echo "$t MISSING"; exit 1; fi
+          done
+
       - name: Build release APK + release androidTest APK (x86_64 for emulator)
         working-directory: src/ONE
-        run: gradle --no-daemon -Pabis=x86_64 assembleRelease assembleReleaseAndroidTest
+        run: gradle --no-daemon -Pabis=x86_64 -PtestBuildType=release assembleRelease assembleReleaseAndroidTest
 
       - name: Sign release APKs with the pinned test key (private verification only, no release key)
         run: |
@@ -144,3 +152,4 @@ jobs:
             rel35_preview.txt
             rel35_logcat.txt
           retention-days: 14
+
