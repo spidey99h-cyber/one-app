@@ -11,11 +11,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify exact candidate and unpack
         run: |
-          echo 'f43d79a7dd3e4fa45da98f44dc9bc36469bde9972afacf8274c570a2a5c1cfac  1-one-app-source-v41bu.zip' | sha256sum -c -
-          sha256sum 1-one-app-source-v41bu.zip > source_binding.txt
+          echo 'f43d79a7dd3e4fa45da98f44dc9bc36469bde9972afacf8274c570a2a5c1cfac  2-one-app-source-v41bu.zip' | sha256sum -c -
+          sha256sum 2-one-app-source-v41bu.zip > source_binding.txt
           echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
           mkdir -p src
-          unzip -q 1-one-app-source-v41bu.zip -d src
+          unzip -q 2-one-app-source-v41bu.zip -d src
           df -h | tee resource_before.txt
       - uses: actions/setup-java@v4
         with:
