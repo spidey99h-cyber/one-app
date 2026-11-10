@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: bu-split-runtime-apks
+        name: bw-split-runtime-apks
         path: harness
-        run-id: 42919923264
+        run-id: 42926912466
         github-token: ${{ github.token }}
     - uses: actions/download-artifact@v4
       with:
