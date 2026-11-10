@@ -81,6 +81,5 @@ jobs:
             audit_*.txt
             aar_sha1.txt
             aar_hash_compare.txt
-          retention-days: 14
-
+          retention-days: 7
 
