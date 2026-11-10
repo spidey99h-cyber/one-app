@@ -101,6 +101,13 @@ jobs:
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
 
+      - name: Print preexport evidence to log
+        if: always()
+        run: |
+          echo '--- preexport_checks.txt ---'
+          cat preexport_checks.txt || true
+          for f in preexport_ui.png preexport_picker.png preexport_success.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
+
       - name: Upload smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
