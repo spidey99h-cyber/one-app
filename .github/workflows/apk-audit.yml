@@ -1,0 +1,55 @@
+name: ONE candidate APK audit
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download candidate build artifacts from run 42821952454
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 42821952454
+          path: cand
+
+      - name: Audit candidate APKs
+        run: |
+          set -x
+          find cand -type f | sort
+          sha256sum $(find cand -type f | sort) | tee audit_sha256.txt
+          DBG=$(ls cand/one-debug-apk/*.apk | head -1)
+          REL=$(ls cand/one-unsigned-release-prep/*unsigned.apk | head -1)
+          AAB=$(ls cand/one-unsigned-release-prep/*.aab | head -1)
+          MAP=cand/one-unsigned-release-prep/mapping.txt
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          # signing identity
+          "$BT/apksigner" verify --print-certs "$DBG" | tee audit_debug_cert.txt
+          "$BT/apksigner" verify --print-certs "$REL" 2>&1 | tee audit_release_cert.txt || true
+          # package facts and permissions
+          "$BT/aapt" dump badging "$DBG" | grep -E "^package:|^application-label:|uses-permission" | tee audit_debug_badging.txt
+          "$BT/aapt" dump badging "$REL" | grep -E "^package:|uses-permission" | tee audit_release_badging.txt
+          # ABI inventory
+          unzip -l "$DBG" | grep -E 'lib/|\.so' | awk '{print $4, $1}' | sort | tee audit_debug_libs.txt
+          unzip -l "$REL" | grep -E 'lib/|\.so' | awk '{print $4, $1}' | sort | tee audit_release_libs.txt
+          # 16KB APK-side evidence (1): zip entry alignment of stored .so files
+          "$BT/zipalign" -c -v -P 16 -p 4 "$DBG" 2>&1 | tail -6 | tee audit_debug_zipalign.txt || true
+          "$BT/zipalign" -c -v -P 16 -p 4 "$REL" 2>&1 | tail -6 | tee audit_release_zipalign.txt || true
+          # 16KB APK-side evidence (2): ELF p_align of each .so
+          rm -rf /tmp/so && mkdir -p /tmp/so
+          (cd /tmp/so && unzip -q -o "$OLDPWD/$REL" 'lib/*')
+          for so in $(find /tmp/so -name '*.so' | sort); do echo "== $so"; readelf -l "$so" | grep -A1 LOAD | grep -oE '0x[0-9a-f]+$' | sort -u; done | tee audit_release_elf_align.txt || true
+          # mapping size (release minify evidence)
+          wc -l "$MAP" | tee audit_mapping.txt
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-candidate-audit
+          path: audit_*.txt
+          retention-days: 14
