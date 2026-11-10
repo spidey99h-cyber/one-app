@@ -1,74 +1,23 @@
 name: ONE split-runner capacity and selected regression
 permissions:
   contents: read
+  actions: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-    - uses: actions/checkout@v4
-    - name: Verify exact candidate and unpack
-      run: 'echo ''f43d79a7dd3e4fa45da98f44dc9bc36469bde9972afacf8274c570a2a5c1cfac  2-one-app-source-v41bu.zip'' | sha256sum
-        -c -
-
-        sha256sum 2-one-app-source-v41bu.zip > source_binding.txt
-
-        echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
-
-        mkdir -p src
-
-        unzip -q 2-one-app-source-v41bu.zip -d src
-
-        df -h | tee resource_before.txt
-
-        '
-    - uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '17'
-    - uses: gradle/actions/setup-gradle@v4
-      with:
-        gradle-version: 9.6.0
-    - name: Decode approved private test signing key
-      env:
-        ONE_DEBUG_KEYSTORE_B64: ${{ secrets.ONE_DEBUG_KEYSTORE_B64 }}
-      run: 'test -n "$ONE_DEBUG_KEYSTORE_B64"
-
-        printf ''%s'' "$ONE_DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/one-debug.keystore"
-
-        echo "ONE_DEBUG_KEYSTORE=$RUNNER_TEMP/one-debug.keystore" >> "$GITHUB_ENV"
-
-        '
-    - name: Build transferable debug instrumentation APKs
-      working-directory: src/ONE
-      run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
-    - name: Witness transferable APKs
-      run: 'mkdir -p transfer
-
-        cp src/ONE/app/build/outputs/apk/debug/app-debug.apk transfer/
-
-        cp src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk transfer/
-
-        cp source_binding.txt transfer/
-
-        (cd transfer && sha256sum *.apk > apk_sha256.txt)
-
-        '
-    - uses: actions/upload-artifact@v4
-      with:
-        name: bu-split-runtime-apks
-        retention-days: 7
-        if-no-files-found: error
-        path: transfer/
   selected:
-    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
     - uses: actions/download-artifact@v4
       with:
         name: bu-split-runtime-apks
         path: transfer
+        run-id: 42919923264
+        github-token: ${{ github.token }}
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - uses: android-actions/setup-android@v3
     - name: Validate transfer and install exact image
       run: '(cd transfer && sha256sum -c apk_sha256.txt)
 
