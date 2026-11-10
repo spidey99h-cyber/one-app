@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41z.zip -d src
+          unzip -q 1-one-app-source-v41aa.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -72,11 +72,7 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee setup_instrument.txt || true
-            adb shell am force-stop in.pugalvel.one
-            adb shell pidof in.pugalvel.one > after_stop_pid.txt || true
-            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartReadTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
-            for f in files_restart_state.txt files_restart_checks.txt files_restart_result.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
+            adb shell am instrument -w -r -e class in.pugalvel.one.VideoCutterQualityInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             for name in merge_saf_controls merge_ui_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
             adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
             adb exec-out run-as in.pugalvel.one cat files/crossfade_chain.txt > crossfade_chain.txt || true
@@ -84,6 +80,7 @@ jobs:
             for f in video_join_normalization.txt video_join_frame_0.png video_join_frame_1.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in join_ui.txt join_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in files_export_checks.txt files_exports_ui.png save_copy_ui.png system_save_picker.png system_save_complete.png system_save_checks.txt; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
+            for f in video_cutter_quality.txt video_cutter_quality_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in cutter_quality.txt cutter_quality_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             adb exec-out screencap -p > after_tests.png
             adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
@@ -100,8 +97,6 @@ jobs:
             for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             timeout 30 adb logcat -d > logcat_full.txt || true
-            ! grep -q 'FAILURES!!!' setup_instrument.txt
-            grep -q 'OK (1 test)' setup_instrument.txt
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
 
@@ -111,11 +106,8 @@ jobs:
         with:
           name: runtime-smoke-evidence
           path: |
-            setup_instrument.txt
-            after_stop_pid.txt
-            files_restart_state.txt
-            files_restart_checks.txt
-            files_restart_result.png
+            video_cutter_quality.txt
+            video_cutter_quality_ui.png
             system_save_picker.png
             system_save_complete.png
             system_save_checks.txt
