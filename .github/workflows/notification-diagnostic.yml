@@ -101,30 +101,33 @@ jobs:
             for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             timeout 30 adb logcat -d > logcat_full.txt || true
-            # Genuine process-death harness, phase 1: enqueue a slow delivery and
-            # park INSIDE the instrumented process (no -w) so the app is still
-            # alive and mid-write when the force-stop lands below.
-            adb shell 'am instrument -r -e class in.pugalvel.one.ProcessDeathSetupInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner > /data/local/tmp/pk_setup_run.txt 2>&1' &
-            setup_adb=$!
-            for i in $(seq 1 60); do adb exec-out run-as in.pugalvel.one cat files/processkill_setup.txt > processkill_setup.txt 2>/dev/null && break; sleep 1; done
-            test -s processkill_setup.txt
-            # Kill-moment evidence: app PID must be alive immediately before the
-            # kill and destination bytes still growing; otherwise the run fails
-            # here honestly instead of claiming a force-stop that hit nothing.
-            adb shell pidof in.pugalvel.one > processkill_pid_before.txt || true
-            test -s processkill_pid_before.txt
-            adb shell content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > processkill_stats1.txt || true
-            sleep 2
-            adb shell content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > processkill_stats2.txt || true
-            adb shell am force-stop in.pugalvel.one
-            sleep 2
-            adb shell pidof in.pugalvel.one > processkill_pid_after_kill.txt || true
-            wait $setup_adb || true
-            adb shell cat /data/local/tmp/pk_setup_run.txt > processkill_setup_run.txt || true
+            # Genuine process-death harness. android-emulator-runner runs each
+            # script LINE as its own sh -c, so the watcher runs DEVICE-side:
+            # a nohup'd shell loop waits for the setup marker, records the live
+            # app PID and destination bytes twice 2s apart, then force-stops the
+            # app while the delivery is still writing, then records the PID is
+            # gone. The setup instrument runs in the foreground (-w) and parks
+            # inside the process until the kill (90s failsafe).
+            adb shell 'nohup sh -c "while [ ! -f /data/data/in.pugalvel.one/files/processkill_setup.txt ]; do sleep 1; done; date +%s > /data/local/tmp/pk_kill_times.txt; pidof in.pugalvel.one > /data/local/tmp/pk_pid_before.txt; content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > /data/local/tmp/pk_stats1.txt; sleep 2; content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > /data/local/tmp/pk_stats2.txt; am force-stop in.pugalvel.one; sleep 2; pidof in.pugalvel.one > /data/local/tmp/pk_pid_after.txt; date +%s >> /data/local/tmp/pk_kill_times.txt" > /data/local/tmp/pk_killer.log 2>&1 &'
+            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessDeathSetupInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_setup_run.txt || true
             adb shell am instrument -w -r -e class in.pugalvel.one.ProcessDeathAssertInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_assert_run.txt || true
-            grep -q 'OK (1 test)' processkill_assert_run.txt
             adb shell pidof in.pugalvel.one > processkill_pid_new.txt || true
+            adb shell cat /data/local/tmp/pk_pid_before.txt > processkill_pid_before.txt || true
+            adb shell cat /data/local/tmp/pk_pid_after.txt > processkill_pid_after_kill.txt || true
+            adb shell cat /data/local/tmp/pk_stats1.txt > processkill_stats1.txt || true
+            adb shell cat /data/local/tmp/pk_stats2.txt > processkill_stats2.txt || true
+            adb shell cat /data/local/tmp/pk_kill_times.txt > processkill_kill_times.txt || true
+            adb shell cat /data/local/tmp/pk_killer.log > processkill_killer.log || true
+            adb exec-out run-as in.pugalvel.one cat files/processkill_setup.txt > processkill_setup.txt || true
             adb exec-out run-as in.pugalvel.one cat files/processkill_checks.txt > processkill_checks.txt || true
+            grep -q 'OK (1 test)' processkill_assert_run.txt
+            # Kill-moment gates: PID alive immediately before the kill, absent
+            # after, a different PID in the assert phase. Byte growth is read
+            # from stats1/stats2 in the evidence step.
+            test -s processkill_pid_before.txt
+            ! test -s processkill_pid_after_kill.txt
+            test -s processkill_pid_new.txt
+            ! grep -qxF -f processkill_pid_before.txt processkill_pid_new.txt
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
 
@@ -136,7 +139,7 @@ jobs:
           echo '--- delivery_robustness_checks.txt ---'
           cat delivery_robustness_checks.txt || true
           echo '--- processkill evidence ---'
-          for f in processkill_setup.txt processkill_setup_run.txt processkill_checks.txt processkill_pid_before.txt processkill_pid_after_kill.txt processkill_pid_new.txt processkill_stats1.txt processkill_stats2.txt; do echo "--- $f ---"; cat "$f" || true; done
+          for f in processkill_setup.txt processkill_setup_run.txt processkill_checks.txt processkill_pid_before.txt processkill_pid_after_kill.txt processkill_pid_new.txt processkill_stats1.txt processkill_stats2.txt processkill_kill_times.txt processkill_killer.log; do echo "--- $f ---"; cat "$f" || true; done
           for f in preexport_ui.png preexport_picker.png preexport_success.png saving_queue.png saving_notification.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
 
       - name: Upload smoke evidence
@@ -203,6 +206,8 @@ jobs:
             processkill_pid_new.txt
             processkill_stats1.txt
             processkill_stats2.txt
+            processkill_kill_times.txt
+            processkill_killer.log
             permission_before.txt
             permission_after.txt
             denied_notification.txt
