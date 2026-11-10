@@ -16,10 +16,10 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 2-one-app-source-v41bk.zip -d src
+          unzip -q 1-one-app-source-v41bl.zip -d src
           ls src/ONE
-          sha256sum 2-one-app-source-v41bk.zip | tee source_binding.txt
-          echo "763a86cadb1cbac1bf4906fce057ea3565ba6822acbb434d0ee6d0412e836f76  2-one-app-source-v41bk.zip" | sha256sum -c -
+          sha256sum 1-one-app-source-v41bl.zip | tee source_binding.txt
+          echo "72c81892dfc543d2560f1184cedeec924fbad9d39c966c64f3f3d710548ea7ec  1-one-app-source-v41bl.zip" | sha256sum -c -
           echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
 
       - name: Set up JDK 17
@@ -169,7 +169,7 @@ jobs:
             for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_${method}.txt || true; done
             adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties rel34_reopen.properties || true
             OLD_PID=$(sed -n 's/^pid=//p' rel34_reopen.properties | tr -d '\r'); { echo "witnessPID=$OLD_PID"; echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"; adb shell am force-stop in.pugalvel.one; echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"; if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi; } | tee rel34_process_boundary.txt
-            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t4_coldReopenKeepsCompletedExport.txt || true
+            if grep -q 'OK (1 test)' rel34_t3_audioExportCompletesAndSaves.txt && test -s rel34_reopen.properties; then adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t4_coldReopenKeepsCompletedExport.txt || true; else echo 'BLOCKED: export phase did not produce a verified witness' | tee rel34_t4_coldReopenKeepsCompletedExport.txt; fi
             adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t5_midExportCancelLeavesNoOutputAndNoCrash.txt || true
             cat rel34_t[1-5]_*.txt > rel34_blackbox.txt
             timeout 30 adb logcat -d > rel34_logcat.txt || true
@@ -205,7 +205,7 @@ jobs:
             for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_${method}.txt || true; done
             adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties rel35_reopen.properties || true
             OLD_PID=$(sed -n 's/^pid=//p' rel35_reopen.properties | tr -d '\r'); { echo "witnessPID=$OLD_PID"; echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"; adb shell am force-stop in.pugalvel.one; echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"; if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi; } | tee rel35_process_boundary.txt
-            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t4_coldReopenKeepsCompletedExport.txt || true
+            if grep -q 'OK (1 test)' rel35_t3_audioExportCompletesAndSaves.txt && test -s rel35_reopen.properties; then adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t4_coldReopenKeepsCompletedExport.txt || true; else echo 'BLOCKED: export phase did not produce a verified witness' | tee rel35_t4_coldReopenKeepsCompletedExport.txt; fi
             adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t5_midExportCancelLeavesNoOutputAndNoCrash.txt || true
             cat rel35_t[1-5]_*.txt > rel35_blackbox.txt
             timeout 30 adb logcat -d > rel35_logcat.txt || true
