@@ -60,6 +60,7 @@ jobs:
             adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
             adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb logcat -c
+            adb logcat > live_logcat.txt 2>&1 & echo $! > logcat_pid.txt
             adb shell dumpsys package in.pugalvel.one > permission_before.txt
             adb shell svc wifi disable
             adb shell svc data disable
@@ -76,6 +77,10 @@ jobs:
             # straddle a real process death, so they run as their own
             # instrument invocations below.
             adb shell am instrument -w -r -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest,in.pugalvel.one.BackendCauseInstrumentedTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            for name in merge_controls merge_saf_controls merge_ui_controls merge_mix_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
+            adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
+            adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
+            timeout 20 adb logcat -d > main_logcat.txt || true
             # Revoke outside instrumentation because Android may kill the app.
             adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
             adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
@@ -158,6 +163,8 @@ jobs:
             mkv_frames.md5
             webm_frames.md5
             logcat_full.txt
+            live_logcat.txt
+            main_logcat.txt
             permission_before.txt
             permission_after.txt
             denied_notification.txt
