@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Download candidate build artifacts from run 42821952454
+      - name: Download candidate build artifacts from run 42830246007
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 42821952454
+          run-id: 42830246007
           path: cand
 
       - name: Audit candidate APKs
@@ -45,6 +45,21 @@ jobs:
           for so in $(find /tmp/so -name '*.so' | sort); do echo "== $so"; readelf -l "$so" | grep -A1 LOAD | grep -oE '0x[0-9a-f]+$' | sort -u; done | tee audit_release_elf_align.txt || true
           wc -l "$MAP" | tee audit_mapping.txt
 
+      - name: Licence notices index resolves to bundled assets (release APK)
+        run: |
+          REL=$(find cand -name '*release*.apk' | head -1)
+          rm -rf /tmp/lic && mkdir -p /tmp/lic
+          (cd /tmp/lic && unzip -q -o "$OLDPWD/$REL" 'assets/licences/*')
+          test -f /tmp/lic/assets/licences/index.tsv
+          ROWS=$(awk 'END{print NR}' /tmp/lic/assets/licences/index.tsv)
+          echo "licence index rows: $ROWS" | tee audit_licences.txt
+          BAD=0
+          while IFS=$'\t' read -r name ver lic path note; do
+            [ -z "$path" ] && { echo "BAD LINE: $name"; BAD=1; continue; }
+            if [ ! -f "/tmp/lic/assets/licences/$path" ]; then echo "MISSING ASSET: $name -> $path"; BAD=1; fi
+          done < /tmp/lic/assets/licences/index.tsv
+          if [ "$BAD" = 0 ]; then echo "ALL $ROWS licence index rows resolve to bundled assets" | tee -a audit_licences.txt; else echo "LICENCE INDEX FAILURES" | tee -a audit_licences.txt; exit 1; fi
+
       - name: Vendor AAR hash correspondence vs shipped arm64 release APK
         run: |
           set -x
@@ -67,3 +82,4 @@ jobs:
             aar_sha1.txt
             aar_hash_compare.txt
           retention-days: 14
+
