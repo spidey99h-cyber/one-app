@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-5-one-app-source-v41ad.zip -d src
+          unzip -q 1-6-one-app-source-v41ae.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
