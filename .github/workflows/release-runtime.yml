@@ -62,13 +62,17 @@ jobs:
           # Evidence for runner-startup NoClassDefFoundError attribution: R8
           # mapping files list every class present in each output; absence =
           # removed from that APK. Never fails the build.
-          ls app/build/outputs/mapping/ || true
+          ls app/build/outputs/mapping/ | tee class_ownership.txt
           for m in app/build/outputs/mapping/*/mapping.txt; do
-            echo "== $m =="
+            echo "== $m ==" | tee -a class_ownership.txt
             for c in 'kotlin.LazyKt ->' 'androidx.test.platform.io.TestDirCalculator ->' 'androidx.tracing.Trace ->'; do
-              if grep -qF "$c" "$m"; then echo "PRESENT: $c"; else echo "ABSENT: $c"; fi
+              if grep -qF "$c" "$m"; then echo "PRESENT: $c" | tee -a class_ownership.txt; else echo "ABSENT: $c" | tee -a class_ownership.txt; fi
             done
           done
+          for a in app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk; do
+            [ -f "$a" ] && echo "APK $a" | tee -a class_ownership.txt && unzip -l "$a" | grep -E 'classes[0-9]*\.dex' | tee -a class_ownership.txt
+          done
+          true
 
       - name: Sign release APKs with the pinned test key (private verification only, no release key)
         run: |
@@ -162,6 +166,7 @@ jobs:
         with:
           name: one-release-runtime-evidence
           path: |
+            class_ownership.txt
             rel_cert.txt
             rel_test_cert.txt
             aar_sha1.txt
