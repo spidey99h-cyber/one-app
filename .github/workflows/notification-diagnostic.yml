@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 2-one-app-source-v41m.zip -d src
+          unzip -q 3-one-app-source-v41n.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -32,7 +32,7 @@ jobs:
 
       - name: Build test APKs (x86_64 so the emulator runs native libs directly)
         working-directory: src/ONE
-        run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
+        run: gradle --no-daemon -Pabis=x86_64 testDebugUnitTest assembleDebug assembleDebugAndroidTest
 
       - name: Record APK build evidence
         run: |
@@ -72,10 +72,11 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w -r -e class in.pugalvel.one.CrossfadeChainInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.CrossfadeChainInstrumentedTest,in.pugalvel.one.AudioJoinCompatibilityInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             for name in merge_saf_controls merge_ui_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
             adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
             adb exec-out run-as in.pugalvel.one cat files/crossfade_chain.txt > crossfade_chain.txt || true
+            adb exec-out run-as in.pugalvel.one cat files/audio_join_compatibility.txt > audio_join_compatibility.txt || true
             adb exec-out screencap -p > after_tests.png
             adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
             adb exec-out run-as in.pugalvel.one cat files/merge_controls.txt > merge_controls.txt || true
@@ -118,6 +119,8 @@ jobs:
             container_matrix.txt
             merge_controls.txt
             crossfade_chain.txt
+            audio_join_compatibility.txt
+            src/ONE/app/build/test-results/testDebugUnitTest/
             merge_saf_controls.txt
             merge_ui_controls.txt
             merge_controls_ui.png
