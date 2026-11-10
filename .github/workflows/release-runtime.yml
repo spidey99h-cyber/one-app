@@ -16,10 +16,10 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41bl.zip -d src
+          unzip -q 1-one-app-source-v41bm.zip -d src
           ls src/ONE
-          sha256sum 1-one-app-source-v41bl.zip | tee source_binding.txt
-          echo "72c81892dfc543d2560f1184cedeec924fbad9d39c966c64f3f3d710548ea7ec  1-one-app-source-v41bl.zip" | sha256sum -c -
+          sha256sum 1-one-app-source-v41bm.zip | tee source_binding.txt
+          echo "d85561b89df83a4a6156618846c7f9ac0af76a7345bd1f883e28abc522edd097  1-one-app-source-v41bm.zip" | sha256sum -c -
           echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
 
       - name: Set up JDK 17
