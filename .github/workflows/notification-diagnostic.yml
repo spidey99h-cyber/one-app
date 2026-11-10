@@ -99,9 +99,12 @@ jobs:
             # Pull the in-test screen captures (tool back bar, result screen,
             # settings, converter advanced) written by ScreenshotInstrumentedTest.
             # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
-            for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
+            for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences licences_mpglib licence_detail settings_summary home_bottom image_converter icon_unmasked icon_masked picker_failure saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             timeout 30 adb logcat -d > logcat_full.txt || true
+            # The screenshot suite is a gate, not just evidence: its failures must fail this leg.
+            ! grep -q 'FAILURES!!!' screenshot_run.txt
+            grep -q 'OK (9 tests)' screenshot_run.txt
             ! grep -q 'FAILURES!!!' large_media_run.txt
             grep -q 'OK (1 test)' large_media_run.txt
 
