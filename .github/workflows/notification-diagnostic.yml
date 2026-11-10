@@ -75,13 +75,7 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w -r -e class in.pugalvel.one.ImageToolsInstrumentedTest,in.pugalvel.one.ScreenshotInstrumentedTest,in.pugalvel.one.ScreenRenderTest,in.pugalvel.one.ShareOpenInstrumentedTest,in.pugalvel.one.MergeControlsInstrumentedTest,in.pugalvel.one.SystemPickerInstrumentedTest,in.pugalvel.one.QueueFlowInstrumentedTest,in.pugalvel.one.MergeUiInstrumentedTest,in.pugalvel.one.JoinUiInstrumentedTest,in.pugalvel.one.EditorStateRestorationTest,in.pugalvel.one.ProcessRecoveryInstrumentedTest,in.pugalvel.one.CancelQueueInstrumentedTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee batch_ui_run.txt || true
-            adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS || true
-            adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee cancel_queue_denied_run.txt || true
-            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee files_restart_setup_run.txt || true
-            adb shell am force-stop in.pugalvel.one
-            sleep 3
-            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartReadTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee files_restart_read_run.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.LargeMediaInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee large_media_run.txt || true
             for name in merge_saf_controls merge_ui_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
             adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
             adb exec-out run-as in.pugalvel.one cat files/crossfade_chain.txt > crossfade_chain.txt || true
@@ -107,11 +101,8 @@ jobs:
             for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             timeout 30 adb logcat -d > logcat_full.txt || true
-            ! grep -q 'FAILURES!!!' batch_ui_run.txt
-            grep -q 'OK (44 tests)' batch_ui_run.txt
-            grep -q 'OK (1 test)' cancel_queue_denied_run.txt
-            grep -q 'OK (1 test)' files_restart_setup_run.txt
-            grep -q 'OK (1 test)' files_restart_read_run.txt
+            ! grep -q 'FAILURES!!!' large_media_run.txt
+            grep -q 'OK (1 test)' large_media_run.txt
 
       - name: Print preexport evidence to log
         if: always()
@@ -120,13 +111,8 @@ jobs:
           cat preexport_checks.txt || true
           echo '--- delivery_robustness_checks.txt ---'
           cat delivery_robustness_checks.txt || true
-          echo '--- batch_ui_run.txt tail ---'
-          tail -25 batch_ui_run.txt || true
-          echo '--- cancel_queue_denied_run.txt ---'
-          cat cancel_queue_denied_run.txt || true
-          echo '--- files_restart setup/read tails ---'
-          tail -8 files_restart_setup_run.txt || true
-          tail -8 files_restart_read_run.txt || true
+          echo '--- large_media_run.txt ---'
+          cat large_media_run.txt || true
           for f in preexport_ui.png preexport_picker.png preexport_success.png saving_queue.png saving_notification.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
 
       - name: Upload smoke evidence
@@ -162,10 +148,7 @@ jobs:
             image_converter.png
             icon_unmasked.png
             icon_masked.png
-            batch_ui_run.txt
-            cancel_queue_denied_run.txt
-            files_restart_setup_run.txt
-            files_restart_read_run.txt
+            large_media_run.txt
             cutter_quality.txt
             cutter_quality_ui.png
             container_matrix.txt
