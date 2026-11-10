@@ -21,33 +21,32 @@ jobs:
       - name: Audit candidate APKs
         run: |
           set -x
-          find cand -type f | sort
-          sha256sum $(find cand -type f | sort) | tee audit_sha256.txt
-          DBG=$(ls cand/one-debug-apk/*.apk | head -1)
-          REL=$(ls cand/one-unsigned-release-prep/*unsigned.apk | head -1)
-          AAB=$(ls cand/one-unsigned-release-prep/*.aab | head -1)
-          MAP=cand/one-unsigned-release-prep/mapping.txt
+          find cand -type f | sort | tee audit_files.txt
+          DBG=$(find cand -name 'app-debug.apk' | head -1)
+          REL=$(find cand -name '*release*.apk' | head -1)
+          AAB=$(find cand -name '*.aab' | head -1)
+          MAP=$(find cand -name 'mapping.txt' | head -1)
+          echo "DBG=$DBG REL=$REL AAB=$AAB MAP=$MAP" | tee audit_paths.txt
+          sha256sum $DBG $REL $AAB $MAP | tee audit_sha256.txt
+          ls -l $DBG $REL $AAB $MAP | tee -a audit_sha256.txt
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          # signing identity
           "$BT/apksigner" verify --print-certs "$DBG" | tee audit_debug_cert.txt
           "$BT/apksigner" verify --print-certs "$REL" 2>&1 | tee audit_release_cert.txt || true
-          # package facts and permissions
-          "$BT/aapt" dump badging "$DBG" | grep -E "^package:|^application-label:|uses-permission" | tee audit_debug_badging.txt
-          "$BT/aapt" dump badging "$REL" | grep -E "^package:|uses-permission" | tee audit_release_badging.txt
-          # ABI inventory
-          unzip -l "$DBG" | grep -E 'lib/|\.so' | awk '{print $4, $1}' | sort | tee audit_debug_libs.txt
-          unzip -l "$REL" | grep -E 'lib/|\.so' | awk '{print $4, $1}' | sort | tee audit_release_libs.txt
-          # 16KB APK-side evidence (1): zip entry alignment of stored .so files
-          "$BT/zipalign" -c -v -P 16 -p 4 "$DBG" 2>&1 | tail -6 | tee audit_debug_zipalign.txt || true
-          "$BT/zipalign" -c -v -P 16 -p 4 "$REL" 2>&1 | tail -6 | tee audit_release_zipalign.txt || true
-          # 16KB APK-side evidence (2): ELF p_align of each .so
+          "$BT/aapt2" dump badging "$DBG" 2>&1 | grep -E "^package:|^application-label:|uses-permission" | tee audit_debug_badging.txt || true
+          "$BT/aapt2" dump permissions "$DBG" 2>&1 | tee audit_debug_perms.txt || true
+          "$BT/aapt2" dump badging "$REL" 2>&1 | grep -E "^package:|uses-permission" | tee audit_release_badging.txt || true
+          "$BT/aapt2" dump permissions "$REL" 2>&1 | tee audit_release_perms.txt || true
+          unzip -l "$DBG" | grep -E 'lib/.*\.so' | awk '{print $4, $1}' | sort | tee audit_debug_libs.txt
+          unzip -l "$REL" | grep -E 'lib/.*\.so' | awk '{print $4, $1}' | sort | tee audit_release_libs.txt
+          "$BT/zipalign" -c -v -P 16 4 "$DBG" 2>&1 | tail -6 | tee audit_debug_zipalign.txt || true
+          "$BT/zipalign" -c -v -P 16 4 "$REL" 2>&1 | tail -6 | tee audit_release_zipalign.txt || true
           rm -rf /tmp/so && mkdir -p /tmp/so
           (cd /tmp/so && unzip -q -o "$OLDPWD/$REL" 'lib/*')
           for so in $(find /tmp/so -name '*.so' | sort); do echo "== $so"; readelf -l "$so" | grep -A1 LOAD | grep -oE '0x[0-9a-f]+$' | sort -u; done | tee audit_release_elf_align.txt || true
-          # mapping size (release minify evidence)
           wc -l "$MAP" | tee audit_mapping.txt
 
       - name: Upload audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: one-candidate-audit
