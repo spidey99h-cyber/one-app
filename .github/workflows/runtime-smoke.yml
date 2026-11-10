@@ -23,7 +23,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-one-app-source-v41bg.zip -d src
+          unzip -q 4-one-app-source-v41bh.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -48,12 +48,14 @@ jobs:
 
       - name: Runner and boot diagnostics
         run: |
-          uname -a
+          { uname -a
           cat /etc/os-release | head -4
           ls -l /dev/kvm || echo "no /dev/kvm"
           free -h | head -2
           df -h /tmp | tail -1
+          df -h ~ | tail -1
           echo "runner: $RUNNER_NAME os=$RUNNER_OS arch=$RUNNER_ARCH image=$ImageOS"
+          } | tee boot_diagnostics.txt
 
       - name: Enable KVM and verify host support
         run: |
@@ -68,7 +70,9 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: default
+          # Changed condition for the boot-timeout flake (3 consecutive on
+          # target: default): try the google_apis image for the same API level.
+          target: google_apis
           heap-size: 512M
           disk-size: 9000M
           script: |
@@ -149,6 +153,18 @@ jobs:
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
 
+      - name: Capture boot failure evidence
+        if: failure()
+        run: |
+          { date -u
+          adb devices -l || true
+          ps aux | grep -i [e]mulator || true
+          ls -la ~/.android/avd/ 2>/dev/null || true
+          for f in ~/.android/avd/*/*.log /tmp/emulator*.log; do [ -f "$f" ] && { echo "== $f =="; tail -80 "$f"; }; done
+          df -h
+          free -h
+          } > boot_failure_evidence.txt 2>&1 || true
+
       - name: Upload smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -173,6 +189,8 @@ jobs:
             permission_before.txt
             permission_after.txt
             denied_notification.txt
+            boot_diagnostics.txt
+            boot_failure_evidence.txt
             notification_tool.txt
             notification_real_tool*.png
             notification_editor_restored.png
@@ -216,7 +234,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-one-app-source-v41bg.zip -d src
+          unzip -q 4-one-app-source-v41bh.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
