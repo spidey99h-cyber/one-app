@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41s.zip -d src
+          unzip -q 1-one-app-source-v41t.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -80,6 +80,7 @@ jobs:
             for f in video_join_normalization.txt video_join_frame_0.png video_join_frame_1.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in join_ui.txt join_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             adb exec-out run-as in.pugalvel.one cat files/media3_bitrate.txt > media3_bitrate.txt || true
+            for f in bitrate_input.mp4 bitrate_output_200.mp4 bitrate_output_1200.mp4; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             adb exec-out screencap -p > after_tests.png
             adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
             adb exec-out run-as in.pugalvel.one cat files/merge_controls.txt > merge_controls.txt || true
@@ -120,6 +121,7 @@ jobs:
             icon_masked.png
             instrument.txt
             media3_bitrate.txt
+            bitrate_*.mp4
             container_matrix.txt
             merge_controls.txt
             crossfade_chain.txt
