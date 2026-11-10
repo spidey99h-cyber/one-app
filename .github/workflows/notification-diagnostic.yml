@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41bn.zip -d src
+          unzip -q 1-one-app-source-v41bo.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -192,5 +192,4 @@ jobs:
             notifications.txt
             services.txt
           retention-days: 7
-
 
