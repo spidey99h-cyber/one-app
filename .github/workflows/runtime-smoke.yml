@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-5-one-app-source-v41be.zip -d src
+          unzip -q 2-one-app-source-v41bf.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -71,10 +71,11 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            # The ProcessKill pair is excluded here: those two phases must
-            # straddle a real process death, so they run as their own
-            # instrument invocations below.
-            adb shell am instrument -w -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            # Phased pairs are excluded here: each must straddle a real
+            # process death/restart, so they run as their own instrument
+            # invocations below (in a single suite run their persisted state
+            # files do not exist yet or the new-process assertion is void).
+            adb shell am instrument -w -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest,in.pugalvel.one.ProcessDeathAssertInstrumentedTest,in.pugalvel.one.FilesRestartSetupTest,in.pugalvel.one.FilesRestartReadTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             # Revoke outside instrumentation because Android may kill the app.
             adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
             adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
@@ -104,6 +105,24 @@ jobs:
             adb shell pidof in.pugalvel.one > processkill_pid_after.txt || echo "app process gone after kill" > processkill_pid_after.txt
             adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillRecoveryTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_recovery.txt || true
             grep -q 'OK (1 test)' processkill_recovery.txt
+            # Mid-delivery process death: a fresh process must sweep the
+            # interrupted row to FAILED with the honest partial-destination
+            # message and leave the destination bytes untouched (reads the
+            # state ProcessKillSetupTest persisted before the kill).
+            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessDeathAssertInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processdeath_assert.txt || true
+            grep -q 'OK (1 test)' processdeath_assert.txt
+            adb exec-out run-as in.pugalvel.one cat files/processkill_checks.txt > processkill_checks.txt || true
+            # Files-after-restart pair: setup completes a real export and
+            # records durable state; force-stop; the read test proves a NEW
+            # process shows the persisted Files row with no queue involvement.
+            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee files_restart_setup.txt || true
+            grep -q 'OK (1 test)' files_restart_setup.txt
+            adb shell am force-stop in.pugalvel.one
+            sleep 2
+            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartReadTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee files_restart_read.txt || true
+            grep -q 'OK (1 test)' files_restart_read.txt
+            adb exec-out run-as in.pugalvel.one cat files/files_restart_checks.txt > files_restart_checks.txt || true
+            adb exec-out run-as in.pugalvel.one cat files/files_restart_result.png > files_restart_result.png || true
             adb exec-out screencap -p > after_tests.png
             timeout 30 adb logcat -d > logcat_full.txt || true
             # Pull the in-test screen captures (tool back bar, result screen,
@@ -149,6 +168,12 @@ jobs:
             processkill_recovery.txt
             processkill_pid.txt
             processkill_pid_after.txt
+            processdeath_assert.txt
+            processkill_checks.txt
+            files_restart_setup.txt
+            files_restart_read.txt
+            files_restart_checks.txt
+            files_restart_result.png
           retention-days: 7
 
   # Same core suite on a 16 KB page-size emulator image (Android 15,
@@ -174,7 +199,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-5-one-app-source-v41be.zip -d src
+          unzip -q 2-one-app-source-v41bf.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
