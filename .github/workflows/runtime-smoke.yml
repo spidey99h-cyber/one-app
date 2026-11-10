@@ -28,7 +28,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41bp.zip -d src
+          unzip -q 1-one-app-source-v41br.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -242,7 +242,7 @@ jobs:
           - api: 36
             ram: 2560
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -250,7 +250,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41bp.zip -d src
+          unzip -q 1-one-app-source-v41br.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -385,4 +385,4 @@ jobs:
         with:
           name: one-runner-capacity
           path: resource_diagnostics.txt
-          retention-days: 14
+          retention-days: 7
