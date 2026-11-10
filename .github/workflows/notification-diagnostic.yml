@@ -47,6 +47,10 @@ jobs:
           if [ -e /dev/kvm ]; then echo "KVM present: hardware acceleration available"; else echo "KVM MISSING: emulator will be slow or fail"; fi
           ls -l /dev/kvm || true
 
+      - name: Preinstall emulator with bounded network retry
+        run: |
+          sdkmanager --install emulator --channel=0 || { sleep 10; sdkmanager --install emulator --channel=0; }
+
       - name: Run offline export + UI smoke on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
