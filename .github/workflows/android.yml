@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 5-one-app-source-v41bi.zip -d src
+          unzip -q 2-one-app-source-v41bk.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -82,5 +82,4 @@ jobs:
           name: one-debug-apk
           path: src/ONE/app/build/outputs/apk/debug/*.apk
           retention-days: 7
-
 
