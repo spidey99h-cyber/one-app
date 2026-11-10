@@ -1,13 +1,20 @@
 name: ONE runtime smoke test
 on:
   workflow_dispatch:
+    inputs:
+      skip16k:
+        description: "Skip the 16 KB matrix (focused main-leg rerun only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    # Pinned to ubuntu-24.04: two consecutive emulator boot timeouts on this leg
+    # coincided with the ubuntu-latest runner migration (hypothesis under test).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -38,6 +45,15 @@ jobs:
         run: |
           ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
           sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - name: Runner and boot diagnostics
+        run: |
+          uname -a
+          cat /etc/os-release | head -4
+          ls -l /dev/kvm || echo "no /dev/kvm"
+          free -h | head -2
+          df -h /tmp | tail -1
+          echo "runner: $RUNNER_NAME os=$RUNNER_OS arch=$RUNNER_ARCH image=$ImageOS"
 
       - name: Enable KVM and verify host support
         run: |
@@ -180,6 +196,7 @@ jobs:
   # google_apis_ps16k): proves the native libs load and the core flows run
   # on 16 KB devices, not just that the APK is statically aligned.
   smoke-16k:
+    if: ${{ inputs.skip16k != true }}
     strategy:
       fail-fast: false
       matrix:
