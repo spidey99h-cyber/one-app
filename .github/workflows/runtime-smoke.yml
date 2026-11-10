@@ -28,7 +28,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41br.zip -d src
+          unzip -q 3-one-app-source-v41br.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -250,7 +250,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41br.zip -d src
+          unzip -q 3-one-app-source-v41br.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
