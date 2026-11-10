@@ -2,6 +2,10 @@ name: ONE runtime smoke test
 on:
   workflow_dispatch:
     inputs:
+      resourceOnly:
+        description: "Read-only runner capacity diagnostics only (no build or emulator)"
+        type: boolean
+        default: false
       skip16k:
         description: "Skip the 16 KB matrix (focused main-leg rerun only)"
         type: boolean
@@ -12,6 +16,7 @@ permissions:
 
 jobs:
   smoke:
+    if: ${{ !inputs.resourceOnly }}
     # Pinned to ubuntu-24.04: two consecutive emulator boot timeouts on this leg
     # coincided with the ubuntu-latest runner migration (hypothesis under test).
     runs-on: ubuntu-24.04
@@ -225,7 +230,7 @@ jobs:
   # google_apis_ps16k): proves the native libs load and the core flows run
   # on 16 KB devices, not just that the APK is statically aligned.
   smoke-16k:
-    if: ${{ inputs.skip16k != true }}
+    if: ${{ inputs.skip16k != true && !inputs.resourceOnly }}
     strategy:
       fail-fast: false
       matrix:
@@ -353,3 +358,31 @@ jobs:
           retention-days: 7
 
 
+
+  resourceDiagnostics:
+    if: ${{ inputs.resourceOnly }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Measure runner mounts and disk consumers (read-only)
+        run: |
+          { date -u
+            uname -a
+            cat /etc/os-release
+            echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
+            df -hT
+            df -i
+            findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS
+            lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS
+            for d in "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$HOME" "$ANDROID_HOME" "$HOME/.gradle" "$HOME/.android" /mnt /tmp /opt/hostedtoolcache /usr/local/lib/android; do
+              echo "=== consumer $d ==="
+              if [ -d "$d" ]; then timeout 40 du -x -h -d 1 "$d" 2>/dev/null | sort -h || true; fi
+            done
+          } | tee resource_diagnostics.txt
+      - name: Upload measured capacity
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-runner-capacity
+          path: resource_diagnostics.txt
+          retention-days: 14
