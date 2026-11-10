@@ -56,6 +56,20 @@ jobs:
         working-directory: src/ONE
         run: gradle --no-daemon -Pabis=x86_64 -PtestBuildType=release assembleRelease assembleReleaseAndroidTest
 
+      - name: Minified-class ownership evidence (which APK keeps/removes runner classes)
+        if: always()
+        run: |
+          # Evidence for runner-startup NoClassDefFoundError attribution: R8
+          # mapping files list every class present in each output; absence =
+          # removed from that APK. Never fails the build.
+          ls app/build/outputs/mapping/ || true
+          for m in app/build/outputs/mapping/*/mapping.txt; do
+            echo "== $m =="
+            for c in 'kotlin.LazyKt ->' 'androidx.test.platform.io.TestDirCalculator ->' 'androidx.tracing.Trace ->'; do
+              if grep -qF "$c" "$m"; then echo "PRESENT: $c"; else echo "ABSENT: $c"; fi
+            done
+          done
+
       - name: Sign release APKs with the pinned test key (private verification only, no release key)
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
