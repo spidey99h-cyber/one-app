@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Download candidate build artifacts from run 42844666340
+      - name: Download candidate build artifacts from run 42849655738
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 42844666340
+          run-id: 42849655738
           path: cand
 
       - name: Audit candidate APKs
