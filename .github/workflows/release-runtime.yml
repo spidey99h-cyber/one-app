@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 2-one-app-source-v41bf.zip -d src
+          unzip -q 3-one-app-source-v41bg.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -88,11 +88,17 @@ jobs:
           done
           # Actual-DEX evidence (mapping files can omit merged/optimized classes):
           # grep the dex string tables for the exact class descriptors.
+          DEXDUMP=$(ls "$ANDROID_HOME"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)
           for a in $apks; do
             for d in $(unzip -Z1 "$a" | grep -E 'classes[0-9]*\.dex'); do
+              unzip -p "$a" "$d" > /tmp/own.dex
               for c in 'Lkotlin/LazyKt;' 'Landroidx/test/platform/io/TestDirCalculator;' 'Landroidx/tracing/Trace;'; do
-                n=$(unzip -p "$a" "$d" | grep -a -c "$c" || true)
-                echo "DEX $a $d $c count=$n" | tee -a class_ownership.txt
+                n=$(grep -a -c "$c" /tmp/own.dex || true)
+                echo "DEXREF $a $d $c count=$n" | tee -a class_ownership.txt
+                if [ -n "$DEXDUMP" ]; then
+                  dn=$("$DEXDUMP" -f /tmp/own.dex 2>/dev/null | grep -c "Class descriptor  : '$c'" || true)
+                  echo "DEXDEF $a $d $c count=$dn" | tee -a class_ownership.txt
+                fi
               done
             done
           done
