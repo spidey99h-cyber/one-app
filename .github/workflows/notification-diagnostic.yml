@@ -76,6 +76,7 @@ jobs:
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
             adb shell am instrument -w -r -e class in.pugalvel.one.LargeMediaInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee large_media_run.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.ScreenshotInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee screenshot_run.txt || true
             for name in merge_saf_controls merge_ui_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
             adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
             adb exec-out run-as in.pugalvel.one cat files/crossfade_chain.txt > crossfade_chain.txt || true
@@ -121,6 +122,8 @@ jobs:
         with:
           name: runtime-smoke-evidence
           path: |
+            large_media_run.txt
+            screenshot_run.txt
             video_cutter_quality.txt
             video_cutter_quality_ui.png
             preexport_checks.txt
