@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 3-14-one-app-source-v41am.zip -d src
+          unzip -q 4-15-one-app-source-v41an.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -72,7 +72,7 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w -r -e class in.pugalvel.one.PreExportDestinationInstrumentedTest,in.pugalvel.one.FilesExportInstrumentedTest,in.pugalvel.one.AudioCutterQualityInstrumentedTest,in.pugalvel.one.DeliveryRobustnessInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.PreExportDestinationInstrumentedTest,in.pugalvel.one.FilesExportInstrumentedTest,in.pugalvel.one.AudioCutterQualityInstrumentedTest,in.pugalvel.one.DeliveryRobustnessInstrumentedTest,in.pugalvel.one.MigrationInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             for name in merge_saf_controls merge_ui_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
             adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
             adb exec-out run-as in.pugalvel.one cat files/crossfade_chain.txt > crossfade_chain.txt || true
