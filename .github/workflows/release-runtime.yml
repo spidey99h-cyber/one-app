@@ -74,10 +74,17 @@ jobs:
           curl -sSL -o /tmp/ff.aar https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/ffmpeg-kit-full/8.1.9/ffmpeg-kit-full-8.1.9.aar
           sha1sum /tmp/ff.aar | tee aar_sha1.txt
           echo "3b3a48be830ba68ce7cd19f5543b62637f451d50  /tmp/ff.aar" | sha1sum -c -
+          # The APK's ABI follows -Pabis (x86_64 here for the emulator legs), so
+          # compare against the matching ABI inside the vendor AAR; the AAR
+          # ships all four ABIs. The authoritative arm64 correspondence proof
+          # lives in the apk-audit workflow, which builds the shipped arm64 APK.
+          ABI=$(unzip -Z1 /tmp/app-release-testsigned.apk 'lib/*' | cut -d/ -f2 | sort -u | head -1)
+          echo "APK ABI: $ABI" | tee aar_hash_compare.txt
           rm -rf /tmp/aar /tmp/apkso && mkdir -p /tmp/aar /tmp/apkso
-          (cd /tmp/aar && unzip -q -o /tmp/ff.aar 'jni/arm64-v8a/*')
-          (cd /tmp/apkso && unzip -q -o /tmp/app-release-testsigned.apk 'lib/arm64-v8a/*')
-          for so in /tmp/aar/jni/arm64-v8a/*.so; do n=$(basename "$so"); if [ -f "/tmp/apkso/lib/arm64-v8a/$n" ]; then a=$(sha256sum "$so" | awk '{print $1}'); b=$(sha256sum "/tmp/apkso/lib/arm64-v8a/$n" | awk '{print $1}'); [ "$a" = "$b" ] && echo "MATCH $n $a" || echo "MISMATCH $n aar=$a apk=$b"; else echo "ABSENT-IN-APK $n"; fi; done | tee aar_hash_compare.txt
+          (cd /tmp/aar && unzip -q -o /tmp/ff.aar "jni/$ABI/*")
+          (cd /tmp/apkso && unzip -q -o /tmp/app-release-testsigned.apk "lib/$ABI/*")
+          for so in /tmp/aar/jni/"$ABI"/*.so; do n=$(basename "$so"); if [ -f "/tmp/apkso/lib/$ABI/$n" ]; then a=$(sha256sum "$so" | awk '{print $1}'); b=$(sha256sum "/tmp/apkso/lib/$ABI/$n" | awk '{print $1}'); [ "$a" = "$b" ] && echo "MATCH $n $a" || echo "MISMATCH $n aar=$a apk=$b"; else echo "ABSENT-IN-APK $n"; fi; done | tee -a aar_hash_compare.txt
+          ! grep -q MISMATCH aar_hash_compare.txt
 
       - name: Enable KVM and verify host support
         run: |
@@ -154,4 +161,5 @@ jobs:
             rel35_preview.txt
             rel35_logcat.txt
           retention-days: 14
+
 
