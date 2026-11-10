@@ -16,10 +16,10 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41bo.zip -d src
+          unzip -q 1-one-app-source-v41bp.zip -d src
           ls src/ONE
-          sha256sum 1-one-app-source-v41bo.zip | tee source_binding.txt
-          echo "31f65fe301cd21d05a29fde292c4b2f535cff432a7832c4828ab2496aaa6c418  1-one-app-source-v41bo.zip" | sha256sum -c -
+          sha256sum 1-one-app-source-v41bp.zip | tee source_binding.txt
+          echo "3a4bd49153cea078005c12b45f9e05c72e2fa56ca82f66a182829b9af380457c  1-one-app-source-v41bp.zip" | sha256sum -c -
           echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
 
       - name: Set up JDK 17
@@ -243,4 +243,3 @@ jobs:
             rel35_shots
             rel35_relbb_evidence.txt
           retention-days: 14
-
