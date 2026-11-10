@@ -11,75 +11,121 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Download candidate build artifacts from run 42849655738
+      - name: Download candidate build artifacts from run 42905095798
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 42849655738
+          run-id: 42905095798
           path: cand
 
       - name: Audit candidate APKs
         run: |
-          set -x
+          set -euxo pipefail
           find cand -type f | sort | tee audit_files.txt
           DBG=$(find cand -name 'app-debug.apk' | head -1)
           REL=$(find cand -name '*release*.apk' | head -1)
           AAB=$(find cand -name '*.aab' | head -1)
           MAP=$(find cand -name 'mapping.txt' | head -1)
+          test "$(find cand -name 'app-debug.apk' | wc -l)" -eq 1
+          test "$(find cand -name '*release*.apk' | wc -l)" -eq 1
+          test "$(find cand -name '*.aab' | wc -l)" -eq 1
+          test "$(find cand -name 'mapping.txt' | wc -l)" -eq 1
+          for f in "$DBG" "$REL" "$AAB" "$MAP"; do test -s "$f"; done
           echo "DBG=$DBG REL=$REL AAB=$AAB MAP=$MAP" | tee audit_paths.txt
-          sha256sum $DBG $REL $AAB $MAP | tee audit_sha256.txt
-          ls -l $DBG $REL $AAB $MAP | tee -a audit_sha256.txt
+          sha256sum "$DBG" "$REL" "$AAB" "$MAP" | tee audit_sha256.txt
+          stat -c '%s bytes %n' "$DBG" "$REL" "$AAB" "$MAP" | tee -a audit_sha256.txt
+          echo "0d978c93465b8eb591b48045b31ff1dff51cf39b6ab526d80b59cc03c07feb11  $DBG" | sha256sum -c -
+          echo "d34a7bc20c29e2903dbdaedeec48508953456eb65894b39aff19e77c7af987c8  $REL" | sha256sum -c -
+          echo "299435a89ac296e6c44b02ccebb429ceb4ab77b593a107e1ffc2a1c9376d35ad  $AAB" | sha256sum -c -
+          echo "6401635adbd85f5c579562664fa186878d8b55f1eea40d21d7263d2464df343c  $MAP" | sha256sum -c -
+          test "$(stat -c %s "$DBG")" -eq 50396328
+          test "$(stat -c %s "$REL")" -eq 34771903
+          test "$(stat -c %s "$AAB")" -eq 22230643
+          test "$(stat -c %s "$MAP")" -eq 56820936
+          grep -q '^23e0154e0f525a7b1595d355a5b6ac6796a31f5c391058e4634784ff01f95842  1-one-app-source-v41bs.zip$' cand/one-build-verification-evidence/source_binding.txt
+          cp cand/one-build-verification-evidence/source_binding.txt audit_source_binding.txt
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "$DBG" | tee audit_debug_cert.txt
+          grep -q '9612e672ee870aab4570e772dbb3685cf1551d2e09f0d5d45d497be962e15726' audit_debug_cert.txt
           "$BT/apksigner" verify --print-certs "$REL" 2>&1 | tee audit_release_cert.txt || true
-          "$BT/aapt2" dump badging "$DBG" 2>&1 | grep -E "^package:|^application-label:|uses-permission" | tee audit_debug_badging.txt || true
-          "$BT/aapt2" dump permissions "$DBG" 2>&1 | tee audit_debug_perms.txt || true
-          "$BT/aapt2" dump badging "$REL" 2>&1 | grep -E "^package:|uses-permission" | tee audit_release_badging.txt || true
-          "$BT/aapt2" dump permissions "$REL" 2>&1 | tee audit_release_perms.txt || true
+          "$BT/aapt2" dump badging "$DBG" 2>&1 | grep -E "^package:|^application-label:|uses-permission" | tee audit_debug_badging.txt
+          "$BT/aapt2" dump permissions "$DBG" 2>&1 | tee audit_debug_perms.txt
+          "$BT/aapt2" dump badging "$REL" 2>&1 | grep -E "^package:|uses-permission" | tee audit_release_badging.txt
+          "$BT/aapt2" dump permissions "$REL" 2>&1 | tee audit_release_perms.txt
           unzip -l "$DBG" | grep -E 'lib/.*\.so' | awk '{print $4, $1}' | sort | tee audit_debug_libs.txt
           unzip -l "$REL" | grep -E 'lib/.*\.so' | awk '{print $4, $1}' | sort | tee audit_release_libs.txt
-          "$BT/zipalign" -c -v -P 16 4 "$DBG" 2>&1 | tail -6 | tee audit_debug_zipalign.txt || true
-          "$BT/zipalign" -c -v -P 16 4 "$REL" 2>&1 | tail -6 | tee audit_release_zipalign.txt || true
-          rm -rf /tmp/so && mkdir -p /tmp/so
-          (cd /tmp/so && unzip -q -o "$OLDPWD/$REL" 'lib/*')
-          for so in $(find /tmp/so -name '*.so' | sort); do echo "== $so"; readelf -l "$so" | grep -A1 LOAD | grep -oE '0x[0-9a-f]+$' | sort -u; done | tee audit_release_elf_align.txt || true
+          "$BT/zipalign" -c -v -P 16 4 "$DBG" 2>&1 | tail -6 | tee audit_debug_zipalign.txt
+          "$BT/zipalign" -c -v -P 16 4 "$REL" 2>&1 | tail -6 | tee audit_release_zipalign.txt
+          mkdir -p /tmp/bs-audit-so
+          (cd /tmp/bs-audit-so && unzip -q -o "$OLDPWD/$REL" 'lib/*')
+          python3 - <<'PYELF' | tee audit_release_elf_align.txt
+          import pathlib,struct
+          files=list(pathlib.Path('/tmp/bs-audit-so').rglob('*.so'))
+          assert files, 'no native libraries'
+          for p in sorted(files):
+              b=p.read_bytes()
+              assert b[:6]==b'\x7fELF\x02\x01', str(p)
+              phoff=struct.unpack_from('<Q',b,32)[0]
+              entsize,num=struct.unpack_from('<HH',b,54)
+              loads=[]
+              for i in range(num):
+                  v=struct.unpack_from('<IIQQQQQQ',b,phoff+i*entsize)
+                  if v[0]==1:
+                      loads.append(v[-1])
+                      assert v[-1]>=16384 and v[2]%16384==v[3]%16384, (str(p),v)
+              assert loads, str(p)
+              print(str(p), 'PT_LOAD_alignments='+','.join(hex(x) for x in loads))
+          print('ALL',len(files),'ELF files meet static 16KB alignment checks')
+          PYELF
           wc -l "$MAP" | tee audit_mapping.txt
+          ! grep -q 'android.permission.INTERNET' audit_debug_perms.txt
+          ! grep -q 'android.permission.INTERNET' audit_release_perms.txt
+          test "$(unzip -Z1 "$REL" 'lib/*' | cut -d/ -f2 | sort -u)" = arm64-v8a
+          test "$(unzip -Z1 "$DBG" 'lib/*' | cut -d/ -f2 | sort -u)" = arm64-v8a
+          grep -q 'Verification successful' audit_debug_zipalign.txt
+          grep -q 'Verification successful' audit_release_zipalign.txt
+          grep -q '^ALL ' audit_release_elf_align.txt
+          echo 'Static alignment does not prove physical 16KB runtime compatibility.' | tee audit_scope.txt
 
       - name: Licence notices index resolves to bundled assets (release APK)
         run: |
           REL=$(find cand -name '*release*.apk' | head -1)
-          rm -rf /tmp/lic && mkdir -p /tmp/lic
-          (cd /tmp/lic && unzip -q -o "$OLDPWD/$REL" 'assets/licences/*')
-          test -f /tmp/lic/assets/licences/index.tsv
-          ROWS=$(awk 'END{print NR}' /tmp/lic/assets/licences/index.tsv)
+          set -euo pipefail
+          mkdir -p /tmp/bs-audit-lic
+          (cd /tmp/bs-audit-lic && unzip -q -o "$OLDPWD/$REL" 'assets/licences/*')
+          test -f /tmp/bs-audit-lic/assets/licences/index.tsv
+          ROWS=$(awk 'END{print NR}' /tmp/bs-audit-lic/assets/licences/index.tsv)
           echo "licence index rows: $ROWS" | tee audit_licences.txt
           BAD=0
           while IFS=$'\t' read -r name ver lic path note; do
             [ -z "$path" ] && { echo "BAD LINE: $name"; BAD=1; continue; }
-            if [ ! -f "/tmp/lic/assets/licences/$path" ]; then echo "MISSING ASSET: $name -> $path"; BAD=1; fi
-          done < /tmp/lic/assets/licences/index.tsv
+            if [ ! -f "/tmp/bs-audit-lic/assets/licences/$path" ]; then echo "MISSING ASSET: $name -> $path"; BAD=1; fi
+          done < /tmp/bs-audit-lic/assets/licences/index.tsv
           if [ "$BAD" = 0 ]; then echo "ALL $ROWS licence index rows resolve to bundled assets" | tee -a audit_licences.txt; else echo "LICENCE INDEX FAILURES" | tee -a audit_licences.txt; exit 1; fi
 
       - name: Vendor AAR hash correspondence vs shipped arm64 release APK
         run: |
-          set -x
+          set -euxo pipefail
           REL=$(find cand -name '*release*.apk' | head -1)
           curl -sSL -o /tmp/ff.aar https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/ffmpeg-kit-full/8.1.9/ffmpeg-kit-full-8.1.9.aar
           sha1sum /tmp/ff.aar | tee aar_sha1.txt
           echo "3b3a48be830ba68ce7cd19f5543b62637f451d50  /tmp/ff.aar" | sha1sum -c -
-          rm -rf /tmp/aar /tmp/apkso && mkdir -p /tmp/aar /tmp/apkso
-          (cd /tmp/aar && unzip -q -o /tmp/ff.aar 'jni/arm64-v8a/*')
-          (cd /tmp/apkso && unzip -q -o "$OLDPWD/$REL" 'lib/arm64-v8a/*')
-          for so in /tmp/aar/jni/arm64-v8a/*.so; do n=$(basename "$so"); if [ -f "/tmp/apkso/lib/arm64-v8a/$n" ]; then a=$(sha256sum "$so" | awk '{print $1}'); b=$(sha256sum "/tmp/apkso/lib/arm64-v8a/$n" | awk '{print $1}'); [ "$a" = "$b" ] && echo "MATCH $n $a" || echo "MISMATCH $n aar=$a apk=$b"; else echo "ABSENT-IN-APK $n"; fi; done | tee aar_hash_compare.txt
+          set -euo pipefail
+          mkdir -p /tmp/bs-audit-aar /tmp/bs-audit-apkso
+          (cd /tmp/bs-audit-aar && unzip -q -o /tmp/ff.aar 'jni/arm64-v8a/*')
+          (cd /tmp/bs-audit-apkso && unzip -q -o "$OLDPWD/$REL" 'lib/arm64-v8a/*')
+          for so in /tmp/bs-audit-aar/jni/arm64-v8a/*.so; do n=$(basename "$so"); if [ -f "/tmp/bs-audit-apkso/lib/arm64-v8a/$n" ]; then a=$(sha256sum "$so" | awk '{print $1}'); b=$(sha256sum "/tmp/bs-audit-apkso/lib/arm64-v8a/$n" | awk '{print $1}'); [ "$a" = "$b" ] && echo "MATCH $n $a" || echo "MISMATCH $n aar=$a apk=$b"; else echo "ABSENT-IN-APK $n"; fi; done | tee aar_hash_compare.txt
+          ! grep -q MISMATCH aar_hash_compare.txt
+          test "$(grep -c '^MATCH ' aar_hash_compare.txt)" -gt 0
 
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: one-candidate-audit
+          if-no-files-found: error
           path: |
             audit_*.txt
             aar_sha1.txt
             aar_hash_compare.txt
           retention-days: 7
-
