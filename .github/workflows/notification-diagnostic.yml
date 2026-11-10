@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 2-7-one-app-source-v41af.zip -d src
+          unzip -q 1-8-one-app-source-v41ag.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -72,7 +72,7 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            adb shell am instrument -w -r -e class in.pugalvel.one.PreExportDestinationInstrumentedTest,in.pugalvel.one.FilesExportInstrumentedTest,in.pugalvel.one.AudioCutterQualityInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.PreExportDestinationInstrumentedTest,in.pugalvel.one.FilesExportInstrumentedTest,in.pugalvel.one.AudioCutterQualityInstrumentedTest,in.pugalvel.one.DeliveryRobustnessInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
             for name in merge_saf_controls merge_ui_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
             adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
             adb exec-out run-as in.pugalvel.one cat files/crossfade_chain.txt > crossfade_chain.txt || true
@@ -81,7 +81,7 @@ jobs:
             for f in join_ui.txt join_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in files_export_checks.txt files_exports_ui.png save_copy_ui.png system_save_picker.png system_save_complete.png system_save_checks.txt; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in video_cutter_quality.txt video_cutter_quality_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
-            for f in preexport_checks.txt preexport_ui.png preexport_picker.png preexport_success.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
+            for f in preexport_checks.txt preexport_ui.png preexport_picker.png preexport_success.png delivery_robustness_checks.txt; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             for f in cutter_quality.txt cutter_quality_ui.png; do adb exec-out run-as in.pugalvel.one cat files/$f > $f || true; done
             adb exec-out screencap -p > after_tests.png
             adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
@@ -106,6 +106,8 @@ jobs:
         run: |
           echo '--- preexport_checks.txt ---'
           cat preexport_checks.txt || true
+          echo '--- delivery_robustness_checks.txt ---'
+          cat delivery_robustness_checks.txt || true
           for f in preexport_ui.png preexport_picker.png preexport_success.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
 
       - name: Upload smoke evidence
@@ -117,6 +119,7 @@ jobs:
             video_cutter_quality.txt
             video_cutter_quality_ui.png
             preexport_checks.txt
+            delivery_robustness_checks.txt
             preexport_ui.png
             preexport_picker.png
             preexport_success.png
