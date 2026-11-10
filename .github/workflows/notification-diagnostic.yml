@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 2-21-one-app-source-v41at.zip -d src
+          unzip -q 3-22-one-app-source-v41au.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -108,10 +108,9 @@ jobs:
             # app while the delivery is still writing, then records the PID is
             # gone. The setup instrument runs in the foreground (-w) and parks
             # inside the process until the kill (90s failsafe).
-            adb shell 'nohup sh -c "while [ ! -f /data/data/in.pugalvel.one/files/processkill_setup.txt ]; do sleep 1; done; date +%s > /data/local/tmp/pk_kill_times.txt; pidof in.pugalvel.one > /data/local/tmp/pk_pid_before.txt; content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > /data/local/tmp/pk_stats1.txt; sleep 2; content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > /data/local/tmp/pk_stats2.txt; am force-stop in.pugalvel.one; sleep 2; pidof in.pugalvel.one > /data/local/tmp/pk_pid_after.txt; date +%s >> /data/local/tmp/pk_kill_times.txt" > /data/local/tmp/pk_killer.log 2>&1 &'
+            adb shell 'nohup sh -c "while ! run-as in.pugalvel.one test -f files/processkill_setup.txt; do sleep 1; done; date +%s > /data/local/tmp/pk_kill_times.txt; pidof in.pugalvel.one > /data/local/tmp/pk_pid_before.txt; content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > /data/local/tmp/pk_stats1.txt; sleep 2; content call --uri content://in.pugalvel.one.test.media --method stats --arg dest_slow.wav > /data/local/tmp/pk_stats2.txt; am force-stop in.pugalvel.one; sleep 2; pidof in.pugalvel.one > /data/local/tmp/pk_pid_after.txt; date +%s >> /data/local/tmp/pk_kill_times.txt" > /data/local/tmp/pk_killer.log 2>&1 &'
             adb shell am instrument -w -r -e class in.pugalvel.one.ProcessDeathSetupInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_setup_run.txt || true
             adb shell am instrument -w -r -e class in.pugalvel.one.ProcessDeathAssertInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_assert_run.txt || true
-            adb shell pidof in.pugalvel.one > processkill_pid_new.txt || true
             adb shell cat /data/local/tmp/pk_pid_before.txt > processkill_pid_before.txt || true
             adb shell cat /data/local/tmp/pk_pid_after.txt > processkill_pid_after_kill.txt || true
             adb shell cat /data/local/tmp/pk_stats1.txt > processkill_stats1.txt || true
@@ -121,13 +120,13 @@ jobs:
             adb exec-out run-as in.pugalvel.one cat files/processkill_setup.txt > processkill_setup.txt || true
             adb exec-out run-as in.pugalvel.one cat files/processkill_checks.txt > processkill_checks.txt || true
             grep -q 'OK (1 test)' processkill_assert_run.txt
-            # Kill-moment gates: PID alive immediately before the kill, absent
-            # after, a different PID in the assert phase. Byte growth is read
-            # from stats1/stats2 in the evidence step.
+            # Kill-moment gates: PID alive immediately before the kill (and equal
+            # to the marker's oldPid), absent after, and the assert phase runs in
+            # a genuinely new process (newPid from its own report, != oldPid).
+            # Byte growth is read from stats1/stats2 in the evidence step.
             test -s processkill_pid_before.txt
             ! test -s processkill_pid_after_kill.txt
-            test -s processkill_pid_new.txt
-            ! grep -qxF -f processkill_pid_before.txt processkill_pid_new.txt
+            newpid=$(sed -n 's/.*newPid=\([0-9]*\).*/\1/p' processkill_checks.txt | head -1); oldpid=$(sed -n 's/.*oldPid=\([0-9]*\).*/\1/p' processkill_setup.txt | head -1); echo "killChain oldPid=$oldpid pidBefore=$(cat processkill_pid_before.txt | tr -d '[:space:]') newPid=$newpid"; test -n "$newpid" && test -n "$oldpid" && test "$newpid" != "$oldpid" && test "$(cat processkill_pid_before.txt | tr -d '[:space:]')" = "$oldpid"
             ! grep -q 'FAILURES!!!' instrument.txt
             grep -q 'OK (' instrument.txt
 
@@ -139,7 +138,7 @@ jobs:
           echo '--- delivery_robustness_checks.txt ---'
           cat delivery_robustness_checks.txt || true
           echo '--- processkill evidence ---'
-          for f in processkill_setup.txt processkill_setup_run.txt processkill_checks.txt processkill_pid_before.txt processkill_pid_after_kill.txt processkill_pid_new.txt processkill_stats1.txt processkill_stats2.txt processkill_kill_times.txt processkill_killer.log; do echo "--- $f ---"; cat "$f" || true; done
+          for f in processkill_setup.txt processkill_setup_run.txt processkill_checks.txt processkill_pid_before.txt processkill_pid_after_kill.txt processkill_stats1.txt processkill_stats2.txt processkill_kill_times.txt processkill_killer.log; do echo "--- $f ---"; cat "$f" || true; done
           for f in preexport_ui.png preexport_picker.png preexport_success.png saving_queue.png saving_notification.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
 
       - name: Upload smoke evidence
@@ -203,7 +202,6 @@ jobs:
             processkill_assert_run.txt
             processkill_pid_before.txt
             processkill_pid_after_kill.txt
-            processkill_pid_new.txt
             processkill_stats1.txt
             processkill_stats2.txt
             processkill_kill_times.txt
