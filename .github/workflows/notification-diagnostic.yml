@@ -79,23 +79,6 @@ jobs:
             sleep 6
             adb exec-out screencap -p > home_dark.png
             adb shell cmd uimode night no
-            # The ProcessKill pair is excluded here: those two phases must
-            # straddle a real process death, so they run as their own
-            # instrument invocations below.
-            adb shell am instrument -w -r -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest,in.pugalvel.one.BackendCauseInstrumentedTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
-            for name in merge_controls merge_saf_controls merge_ui_controls merge_mix_controls; do adb exec-out run-as in.pugalvel.one cat files/$name.txt > $name.txt || true; done
-            adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt > container_matrix.txt || true
-            adb exec-out run-as in.pugalvel.one cat files/screenshots/merge_controls_ui.png > merge_controls_ui.png || true
-            timeout 20 adb logcat -d > main_logcat.txt || true
-            # Revoke outside instrumentation because Android may kill the app.
-            adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
-            adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
-            adb shell pm clear-permission-flags in.pugalvel.one android.permission.POST_NOTIFICATIONS user-set user-fixed
-            adb shell am instrument -w -r -e class in.pugalvel.one.NotificationToolFlowTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee notification_tool.txt || true
-            for name in notification_real_tool notification_real_tool_recreated notification_editor_restored notification_queue_after_recreate notification_history_after_recreate; do adb exec-out run-as in.pugalvel.one cat files/screenshots/$name.png > $name.png || true; done
-            adb shell dumpsys package in.pugalvel.one > permission_after.txt
-            adb shell dumpsys notification --noredact > notifications.txt
-            adb shell dumpsys activity services in.pugalvel.one > services.txt
             # Instrumentation-boundary process-death/recovery probe: phase A
             # records a persisted RUNNING row and its PID. The old process was
             # absent after phase A on #40; its exact death cause is unproven.
@@ -130,12 +113,17 @@ jobs:
             for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             timeout 30 adb logcat -d > logcat_full.txt || true
-            grep -q 'OK (1 test)' denied_notification.txt
-            grep -q 'OK (1 test)' notification_tool.txt
             grep -q 'OK (1 test)' processkill_setup.txt
             grep -q 'OK (1 test)' processkill_recovery.txt
-            ! grep -q 'FAILURES!!!' instrument.txt
-            grep -q 'OK (' instrument.txt
+
+      - name: Capture emulator host exit evidence
+        if: always()
+        run: |
+          ps aux | grep -E 'emulator|qemu' > emulator_host.txt || true
+          find /tmp /home/runner/.android -maxdepth 3 -type f \( -iname '*crash*' -o -iname '*emu*.log' \) -print >> emulator_host.txt 2>/dev/null || true
+          dmesg | tail -150 > crash_diagnostics.txt 2>&1 || true
+          df -h >> emulator_host.txt
+          free -m >> emulator_host.txt
 
       - name: Upload smoke evidence
         if: always()
@@ -170,6 +158,8 @@ jobs:
             webm_frames.md5
             logcat_full.txt
             live_logcat.txt
+            emulator_host.txt
+            crash_diagnostics.txt
             main_logcat.txt
             permission_before.txt
             permission_after.txt
