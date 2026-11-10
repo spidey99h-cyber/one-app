@@ -45,9 +45,11 @@ jobs:
       - name: Verify release androidTest task availability (fail fast before emulator legs)
         working-directory: src/ONE
         run: |
-          gradle --no-daemon -Pabis=x86_64 -PtestBuildType=release tasks --all > /tmp/tasks.txt
+          # Dry-run realizes only the named tasks (a full `tasks --all` trips an
+          # AGP/Compose Preview incompatibility when testBuildType != debug).
+          gradle --no-daemon -Pabis=x86_64 -PtestBuildType=release assembleRelease assembleReleaseAndroidTest --dry-run | tee /tmp/dryrun.txt
           for t in assembleRelease assembleReleaseAndroidTest; do
-            if grep -q "^$t " /tmp/tasks.txt || grep -q "^$t$" /tmp/tasks.txt; then echo "$t available"; else echo "$t MISSING"; exit 1; fi
+            if grep -q "$t" /tmp/dryrun.txt; then echo "$t selectable"; else echo "$t MISSING"; exit 1; fi
           done
 
       - name: Build release APK + release androidTest APK (x86_64 for emulator)
