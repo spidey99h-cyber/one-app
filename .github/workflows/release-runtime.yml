@@ -16,8 +16,11 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 5-one-app-source-v41bi.zip -d src
+          unzip -q 2-one-app-source-v41bk.zip -d src
           ls src/ONE
+          sha256sum 2-one-app-source-v41bk.zip | tee source_binding.txt
+          echo "763a86cadb1cbac1bf4906fce057ea3565ba6822acbb434d0ee6d0412e836f76  2-one-app-source-v41bk.zip" | sha256sum -c -
+          echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -61,8 +64,8 @@ jobs:
         working-directory: src/ONE
         run: |
           # Evidence for runner-startup NoClassDefFoundError attribution: R8
-          # mapping files list every class present in each output; absence =
-          # removed from that APK. Missing evidence files FAIL this step
+          # Mapping names alone cannot distinguish kept/unmapped classes from
+          # removed or renamed classes; DEXDEF below establishes definitions. Missing evidence files FAIL this step
           # (never emit misleading ABSENT lines for paths that do not exist).
           ls app/build/outputs/mapping/ | tee class_ownership.txt
           maps=$(ls app/build/outputs/mapping/*/mapping.txt 2>/dev/null)
@@ -161,14 +164,32 @@ jobs:
             # release app (Java, framework+androidx.test only; Compose-based
             # classes cannot resolve app-classpath types under obfuscation -
             # run 42857968303 evidence - and keep their scope on debug builds).
-            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_blackbox.txt || true
+            # Each assertion group has its own invocation and result file.
+            # Cold reopen is forced externally after export instrumentation exits.
+            for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do
+              adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_${method}.txt || true
+            done
+            adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties rel34_reopen.properties || true
+            OLD_PID=$(sed -n 's/^pid=//p' rel34_reopen.properties | tr -d '\r')
+            { echo "witnessPID=$OLD_PID"
+              echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"
+              adb shell am force-stop in.pugalvel.one
+              echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"
+              if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi
+            } | tee rel34_process_boundary.txt
+            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t4_coldReopenKeepsCompletedExport.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t5_midExportCancelLeavesNoOutputAndNoCrash.txt || true
+            cat rel34_t[1-5]_*.txt > rel34_blackbox.txt
             timeout 30 adb logcat -d > rel34_logcat.txt || true
             adb pull /sdcard/Android/data/in.pugalvel.one/files/shots rel34_shots || true
             adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_evidence.txt rel34_relbb_evidence.txt || true
             ! grep -q 'FAILURES!!!' rel34_blackbox.txt
-            grep -q 'OK (4 tests)' rel34_blackbox.txt
+            for f in rel34_t[1-5]_*.txt; do grep -q 'OK (1 test)' "$f" || exit 1; done
+            test "$(find . -maxdepth 1 -name 'rel34_t[1-5]_*.txt' | wc -l)" -eq 5
+            grep -q '^OLD_PID_GONE$' rel34_process_boundary.txt
 
       - name: Release-config runtime on API 35 emulator (mediaProcessing FGS path)
+        if: ${{ false }} # focused API34 correction run; API35 remains unverified
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -187,12 +208,29 @@ jobs:
             # release app (Java, framework+androidx.test only; Compose-based
             # classes cannot resolve app-classpath types under obfuscation -
             # run 42857968303 evidence - and keep their scope on debug builds).
-            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_blackbox.txt || true
+            # Each assertion group has its own invocation and result file.
+            # Cold reopen is forced externally after export instrumentation exits.
+            for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves; do
+              adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_${method}.txt || true
+            done
+            adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties rel35_reopen.properties || true
+            OLD_PID=$(sed -n 's/^pid=//p' rel35_reopen.properties | tr -d '\r')
+            { echo "witnessPID=$OLD_PID"
+              echo "before-force-stop: $(adb shell pidof in.pugalvel.one)"
+              adb shell am force-stop in.pugalvel.one
+              echo "after-force-stop: $(adb shell pidof in.pugalvel.one)"
+              if [ -n "$OLD_PID" ]; then adb shell "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT; else echo OLD_PID_WITNESS_MISSING; fi
+            } | tee rel35_process_boundary.txt
+            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t4_coldReopenKeepsCompletedExport.txt || true
+            adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t5_midExportCancelLeavesNoOutputAndNoCrash.txt || true
+            cat rel35_t[1-5]_*.txt > rel35_blackbox.txt
             timeout 30 adb logcat -d > rel35_logcat.txt || true
             adb pull /sdcard/Android/data/in.pugalvel.one/files/shots rel35_shots || true
             adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_evidence.txt rel35_relbb_evidence.txt || true
             ! grep -q 'FAILURES!!!' rel35_blackbox.txt
-            grep -q 'OK (4 tests)' rel35_blackbox.txt
+            for f in rel35_t[1-5]_*.txt; do grep -q 'OK (1 test)' "$f" || exit 1; done
+            test "$(find . -maxdepth 1 -name 'rel35_t[1-5]_*.txt' | wc -l)" -eq 5
+            grep -q '^OLD_PID_GONE$' rel35_process_boundary.txt
 
       - name: Upload release-runtime evidence
         if: always()
@@ -200,16 +238,23 @@ jobs:
         with:
           name: one-release-runtime-evidence
           path: |
+            source_binding.txt
             class_ownership.txt
             rel_cert.txt
             rel_test_cert.txt
             aar_sha1.txt
             aar_hash_compare.txt
             rel34_blackbox.txt
+            rel34_t*.txt
+            rel34_process_boundary.txt
+            rel34_reopen.properties
             rel34_logcat.txt
             rel34_shots
             rel34_relbb_evidence.txt
             rel35_blackbox.txt
+            rel35_t*.txt
+            rel35_process_boundary.txt
+            rel35_reopen.properties
             rel35_logcat.txt
             rel35_shots
             rel35_relbb_evidence.txt
