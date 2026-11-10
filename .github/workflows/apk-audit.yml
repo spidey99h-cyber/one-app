@@ -45,10 +45,25 @@ jobs:
           for so in $(find /tmp/so -name '*.so' | sort); do echo "== $so"; readelf -l "$so" | grep -A1 LOAD | grep -oE '0x[0-9a-f]+$' | sort -u; done | tee audit_release_elf_align.txt || true
           wc -l "$MAP" | tee audit_mapping.txt
 
+      - name: Vendor AAR hash correspondence vs shipped arm64 release APK
+        run: |
+          set -x
+          REL=$(find cand -name '*release*.apk' | head -1)
+          curl -sSL -o /tmp/ff.aar https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/ffmpeg-kit-full/8.1.9/ffmpeg-kit-full-8.1.9.aar
+          sha1sum /tmp/ff.aar | tee aar_sha1.txt
+          echo "3b3a48be830ba68ce7cd19f5543b62637f451d50  /tmp/ff.aar" | sha1sum -c -
+          rm -rf /tmp/aar /tmp/apkso && mkdir -p /tmp/aar /tmp/apkso
+          (cd /tmp/aar && unzip -q -o /tmp/ff.aar 'jni/arm64-v8a/*')
+          (cd /tmp/apkso && unzip -q -o "$OLDPWD/$REL" 'lib/arm64-v8a/*')
+          for so in /tmp/aar/jni/arm64-v8a/*.so; do n=$(basename "$so"); if [ -f "/tmp/apkso/lib/arm64-v8a/$n" ]; then a=$(sha256sum "$so" | awk '{print $1}'); b=$(sha256sum "/tmp/apkso/lib/arm64-v8a/$n" | awk '{print $1}'); [ "$a" = "$b" ] && echo "MATCH $n $a" || echo "MISMATCH $n aar=$a apk=$b"; else echo "ABSENT-IN-APK $n"; fi; done | tee aar_hash_compare.txt
+
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: one-candidate-audit
-          path: audit_*.txt
+          path: |
+            audit_*.txt
+            aar_sha1.txt
+            aar_hash_compare.txt
           retention-days: 14
