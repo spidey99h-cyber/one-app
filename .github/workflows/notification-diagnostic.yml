@@ -16,7 +16,7 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 4-15-one-app-source-v41an.zip -d src
+          unzip -q 1-16-one-app-source-v41ao.zip -d src
           ls src/ONE
 
       - name: Set up JDK 17
@@ -95,7 +95,7 @@ jobs:
             # Pull the in-test screen captures (tool back bar, result screen,
             # settings, converter advanced) written by ScreenshotInstrumentedTest.
             # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
-            for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
+            for f in tool_back result settings converter_advanced converter_advanced_more audible_range_preview licences home_bottom image_converter icon_unmasked icon_masked picker_failure saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
             adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
             timeout 30 adb logcat -d > logcat_full.txt || true
             ! grep -q 'FAILURES!!!' instrument.txt
@@ -108,7 +108,7 @@ jobs:
           cat preexport_checks.txt || true
           echo '--- delivery_robustness_checks.txt ---'
           cat delivery_robustness_checks.txt || true
-          for f in preexport_ui.png preexport_picker.png preexport_success.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
+          for f in preexport_ui.png preexport_picker.png preexport_success.png saving_queue.png saving_notification.png; do if [ -f "$f" ]; then echo "--- ${f} base64 ---"; base64 -w0 "$f"; echo; else echo "missing $f"; fi; done
 
       - name: Upload smoke evidence
         if: always()
