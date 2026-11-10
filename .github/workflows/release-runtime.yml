@@ -8,7 +8,7 @@ permissions:
 jobs:
   relruntime:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -16,10 +16,10 @@ jobs:
       - name: Unpack ONE source
         run: |
           mkdir -p src
-          unzip -q 1-one-app-source-v41bp.zip -d src
+          unzip -q 1-one-app-source-v41br.zip -d src
           ls src/ONE
-          sha256sum 1-one-app-source-v41bp.zip | tee source_binding.txt
-          echo "3a4bd49153cea078005c12b45f9e05c72e2fa56ca82f66a182829b9af380457c  1-one-app-source-v41bp.zip" | sha256sum -c -
+          sha256sum 1-one-app-source-v41br.zip | tee source_binding.txt
+          echo "1fad5fb717f5823f9821fbcef91b1573c93b3cca59752b97101708e8120874ee  1-one-app-source-v41br.zip" | sha256sum -c -
           echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
 
       - name: Set up JDK 17
@@ -242,4 +242,4 @@ jobs:
             rel35_logcat.txt
             rel35_shots
             rel35_relbb_evidence.txt
-          retention-days: 14
+          retention-days: 7
