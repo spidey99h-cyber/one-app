@@ -72,6 +72,17 @@ jobs:
           for a in app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk; do
             [ -f "$a" ] && echo "APK $a" | tee -a class_ownership.txt && unzip -l "$a" | grep -E 'classes[0-9]*\.dex' | tee -a class_ownership.txt
           done
+          # Actual-DEX evidence (mapping files can omit merged/optimized classes):
+          # grep the dex string tables for the exact class descriptors.
+          for a in app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk; do
+            [ -f "$a" ] || continue
+            for d in $(unzip -Z1 "$a" | grep -E 'classes[0-9]*\.dex'); do
+              for c in 'Lkotlin/LazyKt;' 'Landroidx/test/platform/io/TestDirCalculator;' 'Landroidx/tracing/Trace;'; do
+                n=$(unzip -p "$a" "$d" | grep -a -c "$c" || true)
+                echo "DEX $a $d $c count=$n" | tee -a class_ownership.txt
+              done
+            done
+          done
           true
 
       - name: Sign release APKs with the pinned test key (private verification only, no release key)
