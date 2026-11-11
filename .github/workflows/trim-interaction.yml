@@ -54,8 +54,10 @@ jobs:
 
         '
     - name: Compile standalone libc jump JNI controls with pinned NDK
-      run: "set -euo pipefail\nNDK=\"$ANDROID_HOME/ndk/27.2.12479018\"\ntest -x \"\
-        $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang\"\
+      run: "set -euxo pipefail\nSDKMANAGER=$(find \"$ANDROID_HOME/cmdline-tools\"\
+        \ -type f -name sdkmanager | sort -V | tail -1)\ntest -n \"$SDKMANAGER\"\n\
+        \"$SDKMANAGER\" 'ndk;27.2.12479018'\nNDK=\"$ANDROID_HOME/ndk/27.2.12479018\"\
+        \ntest -x \"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang\"\
         \nmkdir -p jump/arm64 jump/x86\nfor spec in arm64:aarch64 x86:x86_64; do\n\
         \  abi=${spec%:*}; target=${spec#*:}\n  \"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/${target}-linux-android26-clang\"\
         \ -O2 -fPIC -shared src/ONE/diagnostics/jump_primitive.c -o \"jump/$abi/libonejmp.so\"\
