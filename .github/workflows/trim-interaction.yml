@@ -1,4 +1,4 @@
-name: ONE cx precise-cut quality and codec-aware lossless proof
+name: ONE cy precise-cut quality and codec-aware lossless proof
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: cx-converter-settings-apks
+        name: cy-converter-settings-apks
         path: transfer
-        run-id: 43045153753
+        run-id: 43047086843
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q f892b6182d73dcdae4280c998428ca3efd22ea5510e6a56f655c63438acbb7a9 transfer/source_binding.txt
+        grep -q ce9d126f5dd7caff5cd51e9b0c05000be6b4c973478143af8e3e47bc0fbd7489 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -93,7 +93,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cx-precise-cut-quality-evidence
+        name: cy-precise-cut-quality-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
