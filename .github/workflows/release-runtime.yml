@@ -1,4 +1,4 @@
-name: ONE by-product API35 foreground service witness
+name: ONE by-product API35 system timeout diagnostic
 permissions:
   contents: read
 jobs:
@@ -11,13 +11,13 @@ jobs:
     - name: Unpack ONE source
       run: 'mkdir -p src
 
-        unzip -q 1-one-app-source-v41cd-service-diagnostic.zip -d src
+        unzip -q 1-one-app-source-v41ce-timeout-diagnostic.zip -d src
 
         ls src/ONE
 
-        sha256sum 1-one-app-source-v41cd-service-diagnostic.zip | tee source_binding.txt
+        sha256sum 1-one-app-source-v41ce-timeout-diagnostic.zip | tee source_binding.txt
 
-        echo "2f8349838ff75612a90da70703fb95ff5f46ed35d68351b2166745c42391c64e  1-one-app-source-v41cd-service-diagnostic.zip"
+        echo "44a47d8ef14b150a32875181705dab05e9142cd5b9a97bc5f54f3f994277f72a  1-one-app-source-v41ce-timeout-diagnostic.zip"
         | sha256sum -c -
 
         echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
@@ -175,7 +175,7 @@ jobs:
         ls -l /dev/kvm || true
 
         '
-    - name: API35 native-x86 live mediaProcessing type and background export
+    - name: API35 system mediaProcessing timeout with unchanged by product
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 35
@@ -190,6 +190,12 @@ jobs:
           adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
           || true
 
+          adb shell device_config put activity_manager media_processing_fgs_timeout_duration
+          2000
+
+          adb shell device_config get activity_manager media_processing_fgs_timeout_duration
+          | tee timeout35_config.txt
+
           adb logcat -c
 
           adb shell svc wifi disable
@@ -202,7 +208,7 @@ jobs:
 
           adb shell getprop ro.build.fingerprint | tee -a service35_device.txt
 
-          adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t6_api35ServiceTypeAndBackgroundExport
+          adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t7_api35PlatformTimeoutStopsExport
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee service35_test.txt
           || true
 
@@ -216,11 +222,14 @@ jobs:
           adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_evidence.txt service35_evidence.txt
           || true
 
-          adb pull /sdcard/Android/data/in.pugalvel.one/files/t6_before_background.txt
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/t7_before_background.txt
           service35_before.txt || true
 
-          adb pull /sdcard/Android/data/in.pugalvel.one/files/t6_after_8s_background.txt
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/t7_after_timeout.txt
           service35_after.txt || true
+
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/t7_timeout_log.txt service35_timeout_log.txt
+          || true
 
           ! grep -q ''FAILURES!!!'' service35_test.txt
 
@@ -231,7 +240,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: by-product-api35-service-witness
+        name: by-product-api35-system-timeout
         path: 'source_binding.txt
 
           class_ownership.txt
@@ -247,6 +256,8 @@ jobs:
           release_binary_identities.txt
 
           service35_*
+
+          timeout35_config.txt
 
           '
         retention-days: 7
