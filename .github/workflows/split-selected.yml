@@ -1,4 +1,4 @@
-name: ONE ci converter quality requests versus measured outputs
+name: ONE cj converter quality requests versus measured outputs
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: ci-quality-apks
+        name: cj-quality-apks
         path: transfer
-        run-id: 42967828470
+        run-id: 42970441836
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q 58983f2c88656a29c46d9ec92229a96aa1a2bf9863284fd552f377fe0946ce30 transfer/source_binding.txt
+        grep -q aec44da4eaef726ec13abfda83501c0e93e7fd31cb1473c1c7ed1cccb00cc57d transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -115,7 +115,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: ci-converter-quality-evidence
+        name: cj-converter-quality-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
