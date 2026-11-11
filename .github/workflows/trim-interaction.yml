@@ -1,4 +1,4 @@
-name: ONE bw compile and transfer regression harness
+name: ONE bx compile and transfer regression harness
 on:
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''d1c459c35b44200dff010df7582b080afe1282f811f354c216464516ed90e44d  2-one-app-source-v41bw.zip''
+      run: 'echo ''e10d66996c08aa36bab985a6b207dbe39d58f50c03979a0fd51c6a5b13ac00e2  1-one-app-source-v41bx.zip''
         | sha256sum -c -
 
-        sha256sum 2-one-app-source-v41bw.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41bx.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 2-one-app-source-v41bw.zip -d src
+        unzip -q 1-one-app-source-v41bx.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: bw-split-runtime-apks
+        name: bx-split-runtime-apks
         retention-days: 7
         path: 'app-debug.apk
 
