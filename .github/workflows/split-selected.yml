@@ -1,4 +1,4 @@
-name: ONE bw commit boundary and system destination regression
+name: ONE bx commit boundary and system destination regression
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: bw-split-runtime-apks
+        name: bx-split-runtime-apks
         path: transfer
-        run-id: 42926912466
+        run-id: 42929014854
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -119,7 +119,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: bw-commit-destination-runtime-evidence
+        name: bx-commit-destination-runtime-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
