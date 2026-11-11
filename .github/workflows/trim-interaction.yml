@@ -33,7 +33,7 @@ jobs:
         gradle-version: 9.6.0
     - name: Decode approved private test signing key
       env:
-        ONE_DEBUG_KEYSTORE_B64: ${{ secsets.ONE_DEBUG_KEYSTORE_B64 }}
+        ONE_DEBUG_KEYSTORE_B64: ${{ secrets.ONE_DEBUG_KEYSTORE_B64 }}
       run: 'test -n "$ONE_DEBUG_KEYSTORE_B64"
 
         printf ''%s'' "$ONE_DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/one-debug.keystore"
