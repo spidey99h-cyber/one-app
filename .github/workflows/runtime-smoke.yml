@@ -70,20 +70,20 @@ jobs:
         target: google_apis
         heap-size: 512M
         disk-size: 6000M
-        script: 'adc install -r transfer/app-debug.apk
+        script: 'adb install -r transfer/app-debug.apk
 
-          adc install -r transfer/app-debug-androidTest.apk
+          adb install -r transfer/app-debug-androidTest.apk
 
-          adc shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
+          adb shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
 
-          adc logcat -c
+          adb logcat -c
 
-          timeout 540 adc shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest
+          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
-          adc logcat -d > queue_timeout_logcat.txt
+          adb logcat -d > queue_timeout_logcat.txt
 
-          adc exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
+          adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
           2> queue_capture_errors.txt
 
           grep -q "OK (2 tests)" queue_timeout.txt
