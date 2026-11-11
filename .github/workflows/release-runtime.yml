@@ -1,4 +1,4 @@
-name: ONE retained by release runtime API35 only
+name: ONE by-product API35 foreground service witness
 permissions:
   contents: read
 jobs:
@@ -11,13 +11,13 @@ jobs:
     - name: Unpack ONE source
       run: 'mkdir -p src
 
-        unzip -q 1-one-app-source-v41by.zip -d src
+        unzip -q 1-one-app-source-v41cc-service-diagnostic.zip -d src
 
         ls src/ONE
 
-        sha256sum 1-one-app-source-v41by.zip | tee source_binding.txt
+        sha256sum 1-one-app-source-v41cc-service-diagnostic.zip | tee source_binding.txt
 
-        echo "2cad5ce3a730a76500cc6a044235f65e80b5c95f4cf3bd6195589cdc501d23c7  1-one-app-source-v41by.zip"
+        echo "19c0da3c95d5e8b9430a9efc641a06b544f7fff69b2d80185b5ff494d3f35fe8  1-one-app-source-v41cc-service-diagnostic.zip"
         | sha256sum -c -
 
         echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
@@ -175,7 +175,7 @@ jobs:
         ls -l /dev/kvm || true
 
         '
-    - name: Release-config runtime on API 35 emulator (mediaProcessing FGS path)
+    - name: API35 native-x86 live mediaProcessing type and background export
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 35
@@ -196,69 +196,42 @@ jobs:
 
           adb shell svc data disable
 
-          # Black-box UIAutomator gate against the actual minified+obfuscated
+          adb shell getprop ro.build.version.sdk | tee service35_device.txt
 
-          # release app (Java, framework+androidx.test only; Compose-based
+          adb shell getprop ro.product.cpu.abilist | tee -a service35_device.txt
 
-          # classes cannot resolve app-classpath types under obfuscation -
+          adb shell getprop ro.build.fingerprint | tee -a service35_device.txt
 
-          # run 42857968303 evidence - and keep their scope on debug builds).
-
-          # Each assertion group has its own invocation and result file.
-
-          # Cold reopen is forced externally after export instrumentation exits.
-
-          for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves;
-          do adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method"
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_${method}.txt
-          || true; done
-
-          adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties
-          rel35_reopen.properties || true
-
-          OLD_PID=$(sed -n ''s/^pid=//p'' rel35_reopen.properties | tr -d ''\r'');
-          { echo "witnessPID=$OLD_PID"; echo "before-force-stop: $(adb shell pidof
-          in.pugalvel.one)"; adb shell am force-stop in.pugalvel.one; echo "after-force-stop:
-          $(adb shell pidof in.pugalvel.one)"; if [ -n "$OLD_PID" ]; then adb shell
-          "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT;
-          else echo OLD_PID_WITNESS_MISSING; fi; } | tee rel35_process_boundary.txt
-
-          if grep -q ''OK (1 test)'' rel35_t3_audioExportCompletesAndSaves.txt &&
-          test -s rel35_reopen.properties; then adb shell am instrument -w -r -e class
-          in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t4_coldReopenKeepsCompletedExport.txt
-          || true; else echo ''BLOCKED: export phase did not produce a verified witness''
-          | tee rel35_t4_coldReopenKeepsCompletedExport.txt; fi
-
-          adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel35_t5_midExportCancelLeavesNoOutputAndNoCrash.txt
+          adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t6_api35ServiceTypeAndBackgroundExport
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee service35_test.txt
           || true
 
-          cat rel35_t[1-5]_*.txt > rel35_blackbox.txt
+          adb shell dumpsys activity services in.pugalvel.one > service35_post_services.txt
 
-          timeout 30 adb logcat -d > rel35_logcat.txt || true
+          adb logcat -d > service35_logcat.txt
 
-          adb pull /sdcard/Android/data/in.pugalvel.one/files/shots rel35_shots ||
-          true
-
-          adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_evidence.txt rel35_relbb_evidence.txt
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/shots service35_shots
           || true
 
-          ! grep -q ''FAILURES!!!'' rel35_blackbox.txt
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_evidence.txt service35_evidence.txt
+          || true
 
-          for f in rel35_t[1-5]_*.txt; do grep -q ''OK (1 test)'' "$f" || exit 1;
-          done
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/t6_before_background.txt
+          service35_before.txt || true
 
-          test "$(find . -maxdepth 1 -name ''rel35_t[1-5]_*.txt'' | wc -l)" -eq 5
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/t6_after_8s_background.txt
+          service35_after.txt || true
 
-          grep -q ''^OLD_PID_GONE$'' rel35_process_boundary.txt
+          ! grep -q ''FAILURES!!!'' service35_test.txt
+
+          grep -q ''OK (1 test)'' service35_test.txt
 
           '
     - name: Upload release-runtime evidence
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: by-api35-release-runtime-evidence
+        name: by-product-api35-service-witness
         path: 'source_binding.txt
 
           class_ownership.txt
@@ -271,36 +244,9 @@ jobs:
 
           aar_hash_compare.txt
 
-          rel34_blackbox.txt
-
-          rel34_t*.txt
-
-          rel34_process_boundary.txt
-
-          rel34_reopen.properties
-
-          rel34_logcat.txt
-
-          rel34_shots
-
-          rel34_relbb_evidence.txt
-
-          rel35_blackbox.txt
-
-          rel35_t*.txt
-
-          rel35_process_boundary.txt
-
-          rel35_reopen.properties
-
-          rel35_logcat.txt
-
-          rel35_shots
-
-          rel35_relbb_evidence.txt
-
-
           release_binary_identities.txt
+
+          service35_*
 
           '
         retention-days: 7
