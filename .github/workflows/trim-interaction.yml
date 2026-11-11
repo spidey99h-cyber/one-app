@@ -1,4 +1,4 @@
-name: ONE by compile and transfer regression harness
+name: ONE bz diagnostic harness compile (by product unchanged)
 on:
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''2cad5ce3a730a76500cc6a044235f65e80b5c95f4cf3bd6195589cdc501d23c7  1-one-app-source-v41by.zip''
+      run: 'echo ''74e6fc24a9ad9dcf8dfa038216d7144cfe15cfb6394cb5578140ea7d0a800e3c  1-one-app-source-v41bz-diagnostic.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41by.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41bz-diagnostic.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41by.zip -d src
+        unzip -q 1-one-app-source-v41bz-diagnostic.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: by-split-runtime-apks
+        name: bz-native-diagnostic-apks
         retention-days: 7
         path: 'app-debug.apk
 
