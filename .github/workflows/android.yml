@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''f892b6182d73dcdae4280c998428ca3efd22ea5510e6a56f655c63438acbb7a9  one-app-source-v41cx.zip''
+      run: 'echo ''f892b6182d73dcdae4280c998428ca3efd22ea5510e6a56f655c63438acbb7a9  2-one-app-source-v41cx.zip''
         | sha256sum -c -
 
-        sha256sum one-app-source-v41cx.zip > source_binding.txt
+        sha256sum 2-one-app-source-v41cx.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q one-app-source-v41cx.zip -d src
+        unzip -q 2-one-app-source-v41cx.zip -d src
 
         df -h | tee resource_before.txt
 
