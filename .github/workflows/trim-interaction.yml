@@ -75,14 +75,14 @@ jobs:
 
           adb logcat -c
 
-          timeout 210 adb shell am instrument -w -r -e cmass in.pugalvel.one.Media3QualityInstrumentedTest#explicitQualityRequestsPreventSameCodecRemux
+          timeout 210 adb shell am instrument -w -r -e class in.pugalvel.one.Media3QualityInstrumentedTest#explicitQualityRequestsPreventSameCodecRemux
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_request.txt
 
           adb logcat -d > quality_request_logcat.txt
 
           adb exec-out run-as in.pugalvel.one cat files/media3_quality_capabilities.txt > quality_capabilities.txt
 
-          timeout 210 adb shell am instrument -w -r -e cmass in.pugalvel.one.Media3QualityInstrumentedTest#requestedVideoQualityChangesMeasuredVideoPayload
+          timeout 210 adb shell am instrument -w -r -e class in.pugalvel.one.Media3QualityInstrumentedTest#requestedVideoQualityChangesMeasuredVideoPayload
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_video.txt
 
           adb logcat -d > quality_video_logcat.txt
@@ -94,7 +94,7 @@ jobs:
 
           adb exec-out run-as in.pugalvel.one cat cache/quality_1200_192.mp4 > quality_video_high.mp4
 
-          timeout 210 adb shell am instrument -w -r -e cmass in.pugalvel.one.Media3QualityInstrumentedTest#requestedAudioQualityChangesMeasuredAudioPayload
+          timeout 210 adb shell am instrument -w -r -e class in.pugalvel.one.Media3QualityInstrumentedTest#requestedAudioQualityChangesMeasuredAudioPayload
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_audio.txt
 
           adb logcat -d > quality_audio_logcat.txt
