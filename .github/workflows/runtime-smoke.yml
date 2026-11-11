@@ -1,4 +1,4 @@
-name: ONE de bounded direct waveform cancellation proof
+name: ONE df bounded direct waveform cancellation proof
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: de-converter-settings-apks
+        name: df-converter-settings-apks
         path: transfer
-        run-id: 43058088995
+        run-id: 43060277340
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q 37fe61675f04447c6263e8f4684debc27ae66b070f079dd14df9b5a19e4826d5 transfer/source_binding.txt
+        grep -q af5931c717d3255de6d09d1de23948cdad7c37f664e8328fc7e705734a60ab37 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -78,7 +78,7 @@ jobs:
 
           adb logcat -c
 
-          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest
+          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest,in.pugalvel.one.WaveformUiInstrumentedTest
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
           adb logcat -d > queue_timeout_logcat.txt
@@ -86,14 +86,14 @@ jobs:
           adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
           2> queue_capture_errors.txt
 
-          grep -q "OK (2 tests)" queue_timeout.txt
+          grep -q "OK (4 tests)" queue_timeout.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: de-waveform-resource-evidence
+        name: df-waveform-resource-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
