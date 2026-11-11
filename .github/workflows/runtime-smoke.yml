@@ -1,388 +1,107 @@
-name: ONE runtime smoke test
-on:
-  workflow_dispatch:
-    inputs:
-      resourceOnly:
-        description: "Read-only runner capacity diagnostics only (no build or emulator)"
-        type: boolean
-        default: false
-      skip16k:
-        description: "Skip the 16 KB matrix (focused main-leg rerun only)"
-        type: boolean
-        default: false
-
+name: ONE db bounded direct waveform cancellation proof
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  smoke:
-    if: ${{ !inputs.resourceOnly }}
-    # Pinned to ubuntu-24.04: two consecutive emulator boot timeouts on this leg
-    # coincided with the ubuntu-latest runner migration (hypothesis under test).
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Unpack ONE source
-        run: |
-          mkdir -p src
-          unzip -q 1-one-app-source-v41bs.zip -d src
-          ls src/ONE
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.6.0"
-
-      - name: Build test APKs (x86_64 so the emulator runs native libs directly)
-        working-directory: src/ONE
-        run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
-
-      - name: Record APK build evidence
-        run: |
-          ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
-          sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-
-      - name: Runner and boot diagnostics
-        run: |
-          { uname -a
-          cat /etc/os-release | head -4
-          ls -l /dev/kvm || echo "no /dev/kvm"
-          free -h | head -2
-          df -h /tmp | tail -1
-          df -h ~ | tail -1
-          echo "runner: $RUNNER_NAME os=$RUNNER_OS arch=$RUNNER_ARCH image=$ImageOS"
-          } | tee boot_diagnostics.txt
-
-      - name: Enable KVM and verify host support
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          if [ -e /dev/kvm ]; then echo "KVM present: hardware acceleration available"; else echo "KVM MISSING: emulator will be slow or fail"; fi
-          ls -l /dev/kvm || true
-
-      - name: Run offline export + UI smoke on emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          # Changed condition for the boot-timeout flake (4 consecutive):
-          # google_apis image + reduced AVD disk for the disk-headroom
-          # investigation (runner had 6.2G free vs a 9000M AVD request).
-          target: google_apis
-          heap-size: 512M
-          disk-size: 6000M
-          script: |
-            set -e
-            adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
-            adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell dumpsys package in.pugalvel.one > permission_before.txt
-            adb shell svc wifi disable
-            adb shell svc data disable
-            adb shell am start -n in.pugalvel.one/.MainActivity
-            sleep 10
-            adb exec-out screencap -p > home.png
-            adb shell cmd uimode night yes
-            sleep 3
-            adb shell am start -n in.pugalvel.one/.MainActivity
-            sleep 6
-            adb exec-out screencap -p > home_dark.png
-            adb shell cmd uimode night no
-            # Phased pairs are excluded here: each must straddle a real
-            # process death/restart, so they run as their own instrument
-            # invocations below (in a single suite run their persisted state
-            # files do not exist yet or the new-process assertion is void).
-            adb shell am instrument -w -e notClass in.pugalvel.one.ProcessKillSetupTest,in.pugalvel.one.ProcessKillRecoveryTest,in.pugalvel.one.ProcessDeathAssertInstrumentedTest,in.pugalvel.one.FilesRestartSetupTest,in.pugalvel.one.FilesRestartReadTest -e notAnnotation in.pugalvel.one.DeniedNotificationProbe in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt || true
-            # Revoke outside instrumentation because Android may kill the app.
-            adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
-            adb shell am instrument -w -r -e class 'in.pugalvel.one.CancelQueueInstrumentedTest#deniedNotificationsRetainForegroundAndInAppCancel' in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee denied_notification.txt || true
-            grep -q 'OK (1 test)' denied_notification.txt
-            adb shell pm clear-permission-flags in.pugalvel.one android.permission.POST_NOTIFICATIONS user-set user-fixed
-            adb shell am instrument -w -r -e class in.pugalvel.one.NotificationToolFlowTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee notification_tool.txt || true
-            for name in notification_real_tool notification_real_tool_recreated notification_editor_restored notification_queue_after_recreate notification_history_after_recreate; do adb exec-out run-as in.pugalvel.one cat files/screenshots/$name.png > $name.png || true; done
-            grep -q 'OK (1 test)' notification_tool.txt
-            adb shell dumpsys package in.pugalvel.one > permission_after.txt
-            adb shell dumpsys notification --noredact > notifications.txt
-            adb shell dumpsys activity services in.pugalvel.one > services.txt
-            # Instrumentation-boundary process-death/recovery probe: phase A
-            # records a persisted RUNNING row and its PID. The old process was
-            # absent after phase A on #40; its exact death cause is unproven.
-            # If still alive, explicitly kill it and record the exact method.
-            # Phase B checks a new PID and honest persisted recovery.
-            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_setup.txt || true
-            grep -q 'OK (1 test)' processkill_setup.txt
-            adb root > adbroot.txt 2>&1 || true
-            adb wait-for-device || true
-            # Each script line runs in its own shell. Persist the observed PID
-            # in a file, then read it in the same shell that chooses the branch.
-            adb shell pidof in.pugalvel.one | tr -d '\r' > processkill_pid_before_value.txt || true
-            echo "pid_before_kill=$(cat processkill_pid_before_value.txt)" | tee processkill_pid.txt
-            PIDB=$(cat processkill_pid_before_value.txt); if [ -n "$PIDB" ]; then { (adb shell kill -9 $PIDB && echo "method=SIGKILL via adb shell (root)") || (adb shell am force-stop in.pugalvel.one && echo "method=am force-stop (kill failed)"); } | tee -a processkill_pid.txt; else echo "method=old process absent after phase A; exact death cause unproven; explicit kill not executed" | tee -a processkill_pid.txt; fi
-            sleep 3
-            adb shell pidof in.pugalvel.one > processkill_pid_after.txt || echo "app process gone after kill" > processkill_pid_after.txt
-            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessKillRecoveryTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processkill_recovery.txt || true
-            grep -q 'OK (1 test)' processkill_recovery.txt
-            # Mid-delivery process death: a fresh process must sweep the
-            # interrupted row to FAILED with the honest partial-destination
-            # message and leave the destination bytes untouched (reads the
-            # state ProcessKillSetupTest persisted before the kill).
-            adb shell am instrument -w -r -e class in.pugalvel.one.ProcessDeathAssertInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee processdeath_assert.txt || true
-            grep -q 'OK (1 test)' processdeath_assert.txt
-            adb exec-out run-as in.pugalvel.one cat files/processkill_checks.txt > processkill_checks.txt || true
-            # Files-after-restart pair: setup completes a real export and
-            # records durable state; force-stop; the read test proves a NEW
-            # process shows the persisted Files row with no queue involvement.
-            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee files_restart_setup.txt || true
-            grep -q 'OK (1 test)' files_restart_setup.txt
-            adb shell am force-stop in.pugalvel.one
-            sleep 2
-            adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartReadTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee files_restart_read.txt || true
-            grep -q 'OK (1 test)' files_restart_read.txt
-            adb exec-out run-as in.pugalvel.one cat files/files_restart_checks.txt > files_restart_checks.txt || true
-            adb exec-out run-as in.pugalvel.one cat files/files_restart_result.png > files_restart_result.png || true
-            adb exec-out screencap -p > after_tests.png
-            timeout 30 adb logcat -d > logcat_full.txt || true
-            # Pull the in-test screen captures (tool back bar, result screen,
-            # settings, converter advanced) written by ScreenshotInstrumentedTest.
-            # android-emulator-runner runs each script LINE as its own sh -c, so the loop stays on one line.
-            for f in tool_back result settings converter_advanced converter_advanced_more licences home_bottom image_converter icon_unmasked icon_masked picker_failure; do adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/$f.png > $f.png || echo "screenshot $f missing"; done
-            adb exec-out run-as in.pugalvel.one cat /data/data/in.pugalvel.one/files/screenshots/picker_dump.xml > picker_dump.xml || echo "picker dump missing"
-            ! grep -q 'FAILURES!!!' instrument.txt
-            grep -q 'OK (' instrument.txt
-
-      - name: Capture boot failure evidence
-        if: failure()
-        run: |
-          { date -u
-          adb devices -l || true
-          ps aux | grep -i [e]mulator || true
-          ls -la ~/.android/avd/ 2>/dev/null || true
-          ls -la ~/.android/avd/test.avd/ 2>/dev/null || true
-          df -h
-          free -h
-          } > boot_failure_evidence.txt 2>&1 || true
-          # Bounded (60s) verbose diagnostic launch to capture the emulator's
-          # actual stderr/stdout; collected and stopped, never a second attempt.
-          df -h > boot_after_disk.txt 2>&1 || true
-          timeout 60 "$ANDROID_HOME/emulator/emulator" -avd test -no-window -verbose > emulator_verbose.txt 2>&1 || true
-          adb devices -l >> emulator_verbose.txt 2>&1 || true
-          pkill -f 'emulator.*-avd test' || true
-          sleep 2
-          df -h >> boot_after_disk.txt 2>&1 || true
-
-      - name: Upload smoke evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: runtime-smoke-evidence
-          path: |
-            home.png
-            home_dark.png
-            after_tests.png
-            tool_back.png
-            result.png
-            settings.png
-            converter_advanced.png
-            converter_advanced_more.png
-            licences.png
-            home_bottom.png
-            image_converter.png
-            icon_unmasked.png
-            icon_masked.png
-            instrument.txt
-            logcat_full.txt
-            permission_before.txt
-            permission_after.txt
-            denied_notification.txt
-            boot_diagnostics.txt
-            boot_failure_evidence.txt
-            boot_after_disk.txt
-            emulator_verbose.txt
-            notification_tool.txt
-            notification_real_tool*.png
-            notification_editor_restored.png
-            notification_queue_after_recreate.png
-            notification_history_after_recreate.png
-            notifications.txt
-            services.txt
-            processkill_setup.txt
-            processkill_recovery.txt
-            processkill_pid.txt
-            processkill_pid_after.txt
-            processdeath_assert.txt
-            processkill_checks.txt
-            files_restart_setup.txt
-            files_restart_read.txt
-            files_restart_checks.txt
-            files_restart_result.png
-          retention-days: 7
-
-  # Same core suite on a 16 KB page-size emulator image (Android 15,
-  # google_apis_ps16k): proves the native libs load and the core flows run
-  # on 16 KB devices, not just that the APK is statically aligned.
-  smoke-16k:
-    if: ${{ inputs.skip16k != true && !inputs.resourceOnly }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - api: 35
-            ram: 2560
-          - api: 35
-            ram: 4096
-          - api: 36
-            ram: 2560
+  quality:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: db-converter-settings-apks
+        path: transfer
+        run-id: 43052197921
+        github-token: ${{ github.token }}
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Use existing Android command-line tools without retired tools package
+      run: 'SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager
+        | sort -V | tail -1)
 
-      - name: Unpack ONE source
-        run: |
-          mkdir -p src
-          unzip -q 1-one-app-source-v41bs.zip -d src
-          ls src/ONE
+        test -n "$SDKMANAGER"
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+        echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.6.0"
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Build test APKs (x86_64 so the emulator runs native libs directly)
-        working-directory: src/ONE
-        run: gradle --no-daemon -Pabis=x86_64 assembleDebug assembleDebugAndroidTest
+        printf ''sdkmanager=%s\nANDROID_HOME=%s\n'' "$SDKMANAGER" "$ANDROID_HOME"
+        | tee sdk_setup.txt
 
-      - name: Record APK build evidence
-        run: |
-          ls -lh src/ONE/app/build/outputs/apk/debug/ src/ONE/app/build/outputs/apk/androidTest/debug/
-          sha256sum src/ONE/app/build/outputs/apk/debug/app-debug.apk src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+        '
+    - name: Validate transfer and install exact image
+      run: '(cd transfer && sha256sum -c apk_sha256.txt)
 
-      - name: Enable KVM and verify host support
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          if [ -e /dev/kvm ]; then echo "KVM present: hardware acceleration available"; else echo "KVM MISSING: emulator will be slow or fail"; fi
-          ls -l /dev/kvm || true
+        cat transfer/source_binding.txt
 
-      - name: Run core smoke on 16 KB page-size emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api }}
-          arch: x86_64
-          target: google_apis_ps16k
-          ram-size: ${{ matrix.ram }}M
-          heap-size: 512M
-          disk-size: 6000M
-          script: |
-            set -e
-            adb install -r src/ONE/app/build/outputs/apk/debug/app-debug.apk
-            adb install -r src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell svc wifi disable
-            adb shell svc data disable
-            # Continuous logcat from BEFORE instrumentation: a mid-run process
-            # crash is always captured (the #38 evidence gap was a post-hoc dump
-            # against an already-terminated emulator).
-            adb root > adbroot16k.txt 2>&1 || true
-            adb wait-for-device
-            adb shell cat /proc/meminfo > device_memory_before.txt
-            adb shell getconf PAGE_SIZE > page_size.txt
-            cat ~/.android/avd/*/config.ini > avd_config.txt || true
-            adb logcat -c || true
-            nohup adb logcat -v threadtime > logcat16k_live.txt & echo $! > logcat_pid.txt
-            nohup bash src/ONE/ci/capture-memory.sh > memory16k.txt 2>&1 & echo $! > memory_pid.txt
-            set -o pipefail
-            adb shell am instrument -w -r -e class in.pugalvel.one.OfflineExportInstrumentedTest,in.pugalvel.one.ContentUriInputInstrumentedTest,in.pugalvel.one.QueueFlowInstrumentedTest,in.pugalvel.one.ImageToolsInstrumentedTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee instrument16k.txt || true
-            # Cancel-path recurrence experiment: 10 extra samples of the test that
-            # has had process deaths on this image. Every iteration must pass;
-            # raw logs and memory samples distinguish death mechanisms.
-            for i in 1 2 3 4 5 6 7 8 9 10; do adb shell am instrument -w -r -e class "in.pugalvel.one.OfflineExportInstrumentedTest#cancelSurfacesHonestly" in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner > cancel16k_$i.txt 2>&1 || true; done
-            grep -c "Process crashed" cancel16k_*.txt | grep -v ":0" > cancel16k_crashes.txt || true
-            grep -h -E "OK \(|Process crashed" cancel16k_*.txt > cancel16k_summary.txt || true
-            # Tombstone capture BEFORE the emulator is terminated, in-script.
-            adb root > /dev/null 2>&1 || true
-            adb wait-for-device || true
-            adb shell ls /data/tombstones > tombstones16k_list.txt 2>&1 || true
-            for t in $(adb shell ls /data/tombstones 2>/dev/null | tr -d '\r' | head -5); do echo "=== $t ===" >> tombstones16k.txt; adb exec-out cat /data/tombstones/$t 2>/dev/null | head -c 20000 >> tombstones16k.txt; done || true
-            adb shell dumpsys activity exit-info in.pugalvel.one > exit_info16k.txt 2>&1 || true
-            adb shell cat /proc/meminfo > device_memory_after.txt
-            kill $(cat memory_pid.txt) 2>/dev/null || true
-            kill $(cat logcat_pid.txt) 2>/dev/null || true
-            test ! -s cancel16k_crashes.txt
-            ! grep -q 'FAILURES!!!' instrument16k.txt
-            grep -q 'OK (' instrument16k.txt
+        grep -q 3c868fc441abef8b73b9477c99e4294bf3fd13c840435a1f4cdc41d22b8647cb transfer/source_binding.txt
 
-      - name: Diagnose failed 16 KB run
-        if: failure()
-        run: |
-          echo '=== instrument16k.txt ==='
-          cat instrument16k.txt || true
-          echo '=== recent logcat ==='
-          timeout 20 adb logcat -d -t 300 || true
+        sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
-      - name: Upload 16 KB smoke evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: runtime-smoke-evidence-16k-api${{ matrix.api }}-${{ matrix.ram }}
-          if-no-files-found: ignore
-          path: |
-            instrument16k.txt
-            logcat16k_live.txt
-            memory16k.txt
-            exit_info16k.txt
-            device_memory_before.txt
-            device_memory_after.txt
-            page_size.txt
-            avd_config.txt
-            tombstones16k.txt
-            tombstones16k_list.txt
-            cancel16k_summary.txt
-            cancel16k_crashes.txt
-          retention-days: 7
+        '
+    - name: Non-destructive post-image capacity gate
+      run: '{ uname -a; free -h; df -h; df -B1 "$RUNNER_TEMP"; } | tee split_capacity.txt
 
+        AVAILABLE=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1 | tr -d '' '')
 
+        echo "available_after_image_bytes=$AVAILABLE required_bytes=8589934592" |
+        tee -a split_capacity.txt
 
-  resourceDiagnostics:
-    if: ${{ inputs.resourceOnly }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Measure runner mounts and disk consumers (read-only)
-        run: |
-          { date -u
-            uname -a
-            cat /etc/os-release
-            echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
-            df -hT
-            df -i
-            findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS
-            lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS
-            for d in "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$HOME" "$ANDROID_HOME" "$HOME/.gradle" "$HOME/.android" /mnt /tmp /opt/hostedtoolcache /usr/local/lib/android; do
-              echo "=== consumer $d ==="
-              if [ -d "$d" ]; then timeout 40 du -x -h -d 1 "$d" 2>/dev/null | sort -h || true; fi
-            done
-          } | tee resource_diagnostics.txt
-      - name: Upload measured capacity
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: one-runner-capacity
-          path: resource_diagnostics.txt
-          retention-days: 7
+        test "$AVAILABLE" -ge 8589934592
+
+        '
+    - name: Enable KVM
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"''
+        | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm
+
+        '
+    - name: Direct seekable and nonseekable waveform resource proof
+      timeout-minutes: 12
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: google_apis
+        heap-size: 512M
+        disk-size: 6000M
+        script: 'adb install -r transfer/app-debug.apk
+
+          adb install -r transfer/app-debug-androidTest.apk
+
+          adb shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
+
+          adb logcat -c
+
+          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
+
+          adb logcat -d > queue_timeout_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
+          2> queue_capture_errors.txt
+
+          grep -q "OK (2 tests)" queue_timeout.txt
+
+          '
+    - name: Preserve evidence even if preflight or tests fail
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: db-waveform-resource-evidence
+        retention-days: 7
+        if-no-files-found: error
+        path: 'transfer/source_binding.txt
+
+          transfer/apk_sha256.txt
+
+          queue_*
+
+          split_capacity.txt'
+'on':
+  workflow_dispatch: null
