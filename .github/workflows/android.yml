@@ -1,5 +1,5 @@
 name: ONE cs source-bound ARM64 build
-true:
+'on':
   workflow_dispatch: null
 permissions:
   contents: read
