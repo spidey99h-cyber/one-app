@@ -1,4 +1,4 @@
-name: ONE cv compile and transfer regression harness
+name: ONE cw compile and transfer regression harness
 on:
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''e566914b700c3e95a4bb7d81ace106339792f18d09724164ac69d3ade4d1c505  1-one-app-source-v41cv.zip''
+      run: 'echo ''786378ca69696782e25cdf34bdc81a6cd810125e3154c158ad493f59a9aa33f8  1-one-app-source-v41cw.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41cv.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41cw.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41cv.zip -d src
+        unzip -q 1-one-app-source-v41cw.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: cv-converter-settings-apks
+        name: cw-converter-settings-apks
         retention-days: 7
         path: 'app-debug.apk
 
