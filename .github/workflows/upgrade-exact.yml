@@ -1,4 +1,4 @@
-name: ONE exact v40i to bu IMAGE fixture preservation
+name: ONE exact v40i to by IMAGE fixture preservation
 permissions:
   contents: read
   actions: read
@@ -23,7 +23,7 @@ jobs:
       with:
         name: one-debug-apk
         path: new
-        run-id: 42915697539
+        run-id: 42933227278
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -47,7 +47,7 @@ jobs:
       run: 'echo ''90263a80736afd1f749c4cb15d70780afc0fff43bb20d56004c5091357dcf8f6  old/app-debug.apk''
         | sha256sum -c -
 
-        echo ''7154c9599cf847b70b6076630e66ade9d7fbb95a76186ca3e9e683c0104ffe06  new/app-debug.apk''
+        echo ''3d897b9c35a8372bde31ea91b6c29c704bc1b206d7576cf766309c11f96c7c35  new/app-debug.apk''
         | sha256sum -c -
 
         (cd harness && sha256sum -c apk_sha256.txt)
