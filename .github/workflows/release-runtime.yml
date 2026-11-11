@@ -11,13 +11,13 @@ jobs:
     - name: Unpack ONE source
       run: 'mkdir -p src
 
-        unzip -q 1-one-app-source-v41cc-service-diagnostic.zip -d src
+        unzip -q 1-one-app-source-v41cd-service-diagnostic.zip -d src
 
         ls src/ONE
 
-        sha256sum 1-one-app-source-v41cc-service-diagnostic.zip | tee source_binding.txt
+        sha256sum 1-one-app-source-v41cd-service-diagnostic.zip | tee source_binding.txt
 
-        echo "19c0da3c95d5e8b9430a9efc641a06b544f7fff69b2d80185b5ff494d3f35fe8  1-one-app-source-v41cc-service-diagnostic.zip"
+        echo "2f8349838ff75612a90da70703fb95ff5f46ed35d68351b2166745c42391c64e  1-one-app-source-v41cd-service-diagnostic.zip"
         | sha256sum -c -
 
         echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
