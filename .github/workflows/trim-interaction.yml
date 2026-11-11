@@ -1,4 +1,4 @@
-name: ONE cs timeout and committing-delivery correspondence
+name: ONE cs timeout boundary diagnostic unchanged assertions
 permissions:
   contents: read
   actions: read
@@ -77,43 +77,22 @@ jobs:
 
           adb logcat -c
 
-          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.ForegroundTimeoutInstrumentedTest#timeoutFailsRunningAndQueuedDurablyAndAllowsNewExport
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_manager.txt
-
-          adb logcat -d > queue_manager_logcat.txt
-
-          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#cancelDuringDeliveryLeavesCompleteFileAndReportsCompleted
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_cancel.txt
-
-          adb logcat -d > queue_cancel_logcat.txt
-
           timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutDuringDeliveryPreservesCompleteDestination
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
           adb logcat -d > queue_timeout_logcat.txt
 
-          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#notificationTracksTheLiveDeliveringInterval
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_notification.txt
-
-          adb logcat -d > queue_notification_logcat.txt
-
-          adb exec-out run-as in.pugalvel.one tar -cf - files > queue_media.tar 2>
-          queue_capture_errors.txt
-
-          grep -q "OK (1 test)" queue_manager.txt
-
-          grep -q "OK (1 test)" queue_cancel.txt
+          adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
+          2> queue_capture_errors.txt
 
           grep -q "OK (1 test)" queue_timeout.txt
-
-          grep -q "OK (1 test)" queue_notification.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cs-timeout-delivery-correspondence
+        name: cs-timeout-boundary-diagnostic
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
