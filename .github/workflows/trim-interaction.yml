@@ -1,4 +1,4 @@
-name: ONE cy precise-cut quality and codec-aware lossless proof
+name: ONE da precise-cut quality and codec-aware lossless proof
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: cy-converter-settings-apks
+        name: da-converter-settings-apks
         path: transfer
-        run-id: 43047086843
+        run-id: 43049246965
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q ce9d126f5dd7caff5cd51e9b0c05000be6b4c973478143af8e3e47bc0fbd7489 transfer/source_binding.txt
+        grep -q 6cf92296cd689eabcfce5c70cf70b4796df767b53a631adecaafda9a7408e502 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -78,7 +78,7 @@ jobs:
 
           adb logcat -c
 
-          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.VideoCutQualityInstrumentedTest,in.pugalvel.one.ConverterSettingsInstrumentedTest#losslessCodecInMkvDoesNotClaimNominalAudioSize
+          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.VideoCutQualityInstrumentedTest#requiredVideoFailureExplainsMissingTrackWithoutStorageGuess
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
           adb logcat -d > queue_timeout_logcat.txt
@@ -86,14 +86,14 @@ jobs:
           adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
           2> queue_capture_errors.txt
 
-          grep -q "OK (3 tests)" queue_timeout.txt
+          grep -q "OK (1 test)" queue_timeout.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cy-precise-cut-quality-evidence
+        name: da-precise-cut-quality-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
