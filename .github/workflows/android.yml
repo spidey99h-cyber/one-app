@@ -1,4 +1,4 @@
-name: ONE da functional precise-cut quality compile
+name: ONE db functional precise-cut quality compile
 'on':
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''6cf92296cd689eabcfce5c70cf70b4796df767b53a631adecaafda9a7408e502  1-one-app-source-v41da.zip''
+      run: 'echo ''3c868fc441abef8b73b9477c99e4294bf3fd13c840435a1f4cdc41d22b8647cb  1-one-app-source-v41db.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41da.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41db.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41da.zip -d src
+        unzip -q 1-one-app-source-v41db.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: da-converter-settings-apks
+        name: db-converter-settings-apks
         retention-days: 7
         path: 'app-debug.apk
 
