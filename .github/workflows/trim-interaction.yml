@@ -1,4 +1,4 @@
-name: ONE cg compile and transfer regression harness
+name: ONE ch compile and transfer regression harness
 on:
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''c532a9355c76d4687cf01e1f233eff7f56e54f7d2e9972634906bf36ad97fe22  1-one-app-source-v41cg.zip''
+      run: 'echo ''93975b42d07392aa93028e52a5cbcf6179ce51a41a7f67a5e16497bad8b5033f  1-one-app-source-v41ch.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41cg.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41ch.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41cg.zip -d src
+        unzip -q 1-one-app-source-v41ch.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: cg-timeout-fix-apks
+        name: ch-timeout-fix-apks
         retention-days: 7
         path: 'app-debug.apk
 
