@@ -104,6 +104,3 @@ jobs:
           split_capacity.txt'
 'on':
   workflow_dispatch: null
-
-on:
-  workflow_dispatch:
