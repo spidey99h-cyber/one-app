@@ -1,8 +1,8 @@
-name: ONE cg coherent release runtime API34 and35
+name: ONE actual-editor by versus ch release control
 permissions:
   contents: read
 jobs:
-  relruntime:
+  by:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -11,13 +11,315 @@ jobs:
     - name: Unpack ONE source
       run: 'mkdir -p src
 
-        unzip -q 1-one-app-source-v41cg.zip -d src
+        unzip -q 1-one-app-source-v41by.zip -d src
 
         ls src/ONE
 
-        sha256sum 1-one-app-source-v41cg.zip | tee source_binding.txt
+        sha256sum 1-one-app-source-v41by.zip | tee source_binding.txt
 
-        echo "c532a9355c76d4687cf01e1f233eff7f56e54f7d2e9972634906bf36ad97fe22  1-one-app-source-v41cg.zip"
+        echo "2cad5ce3a730a76500cc6a044235f65e80b5c95f4cf3bd6195589cdc501d23c7  1-one-app-source-v41by.zip"
+        | sha256sum -c -
+
+        echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
+
+        '
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: 9.6.0
+    - name: Decode debug keystore from repo secret
+      env:
+        ONE_DEBUG_KEYSTORE_B64: ${{ secrets.ONE_DEBUG_KEYSTORE_B64 }}
+      run: "if [ -n \"$ONE_DEBUG_KEYSTORE_B64\" ]; then\n  printf '%s' \"$ONE_DEBUG_KEYSTORE_B64\"\
+        \ | base64 -d > \"$RUNNER_TEMP/one-debug.keystore\"\n  echo \"ONE_DEBUG_KEYSTORE=$RUNNER_TEMP/one-debug.keystore\"\
+        \ >> \"$GITHUB_ENV\"\n  echo \"Persistent test signing key decoded\"\nelse\n\
+        \  echo \"No ONE_DEBUG_KEYSTORE_B64 secret; using default per-run debug key\"\
+        \nfi\n"
+    - name: Verify release androidTest task availability (fail fast before emulator
+        legs)
+      working-directory: src/ONE
+      run: "# Dry-run realizes only the named tasks (a full `tasks --all` trips an\n\
+        # AGP/Compose Preview incompatibility when testBuildType != debug).\ngradle\
+        \ --no-daemon -Pabis=x86_64 -PtestBuildType=release assembleRelease assembleReleaseAndroidTest\
+        \ --dry-run | tee /tmp/dryrun.txt\nfor t in assembleRelease assembleReleaseAndroidTest;\
+        \ do\n  if grep -q \"$t\" /tmp/dryrun.txt; then echo \"$t selectable\"; else\
+        \ echo \"$t MISSING\"; exit 1; fi\ndone\n"
+    - name: Build release APK + release androidTest APK (x86_64 for emulator)
+      working-directory: src/ONE
+      run: gradle --no-daemon -Pabis=x86_64 -PtestBuildType=release assembleRelease
+        assembleReleaseAndroidTest
+    - name: Minified-class ownership evidence (which APK keeps/removes runner classes)
+      if: always()
+      working-directory: src/ONE
+      run: "# Evidence for runner-startup NoClassDefFoundError attribution: R8\n#\
+        \ Mapping names alone cannot distinguish kept/unmapped classes from\n# removed\
+        \ or renamed classes; DEXDEF below establishes definitions. Missing evidence\
+        \ files FAIL this step\n# (never emit misleading ABSENT lines for paths that\
+        \ do not exist).\nls app/build/outputs/mapping/ | tee class_ownership.txt\n\
+        maps=$(ls app/build/outputs/mapping/*/mapping.txt 2>/dev/null)\nif [ -z \"\
+        $maps\" ]; then\n  echo \"EVIDENCE-MISSING: no mapping.txt under app/build/outputs/mapping\"\
+        \ | tee -a class_ownership.txt\n  cp class_ownership.txt \"$GITHUB_WORKSPACE/class_ownership.txt\"\
+        \n  exit 1\nfi\nfor m in $maps; do\n  echo \"== $m ==\" | tee -a class_ownership.txt\n\
+        \  for c in 'kotlin.LazyKt ->' 'androidx.test.platform.io.TestDirCalculator\
+        \ ->' 'androidx.tracing.Trace ->' 'androidx.compose.runtime.Composer ->' 'kotlinx.coroutines.BuildersKt\
+        \ ->'; do\n    if grep -qF \"$c\" \"$m\"; then echo \"PRESENT: $c\" | tee\
+        \ -a class_ownership.txt; else echo \"ABSENT: $c\" | tee -a class_ownership.txt;\
+        \ fi\n  done\ndone\napks=$(ls app/build/outputs/apk/release/*.apk app/build/outputs/apk/androidTest/release/*.apk\
+        \ 2>/dev/null)\nif [ -z \"$apks\" ]; then\n  echo \"EVIDENCE-MISSING: no release\
+        \ or androidTest release APKs under app/build/outputs/apk\" | tee -a class_ownership.txt\n\
+        \  cp class_ownership.txt \"$GITHUB_WORKSPACE/class_ownership.txt\"\n  exit\
+        \ 1\nfi\nfor a in $apks; do\n  echo \"APK $a\" | tee -a class_ownership.txt\
+        \ && unzip -l \"$a\" | grep -E 'classes[0-9]*\\.dex' | tee -a class_ownership.txt\n\
+        done\n# Actual-DEX evidence (mapping files can omit merged/optimized classes):\n\
+        # grep the dex string tables for the exact class descriptors.\nDEXDUMP=$(ls\
+        \ \"$ANDROID_HOME\"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)\n\
+        for a in $apks; do\n  for d in $(unzip -Z1 \"$a\" | grep -E 'classes[0-9]*\\\
+        .dex'); do\n    unzip -p \"$a\" \"$d\" > /tmp/own.dex\n    for c in 'Lkotlin/LazyKt;'\
+        \ 'Landroidx/test/platform/io/TestDirCalculator;' 'Landroidx/tracing/Trace;'\
+        \ 'Landroidx/compose/runtime/Composer;' 'Lkotlin/jvm/internal/Ref\\$ObjectRef;'\
+        \ 'Lkotlinx/coroutines/BuildersKt;'; do\n      n=$(grep -a -c \"$c\" /tmp/own.dex\
+        \ || true)\n      echo \"DEXREF $a $d $c count=$n\" | tee -a class_ownership.txt\n\
+        \      if [ -n \"$DEXDUMP\" ]; then\n        dn=$(\"$DEXDUMP\" -f /tmp/own.dex\
+        \ 2>/dev/null | grep -c \"Class descriptor  : '$c'\" || true)\n        echo\
+        \ \"DEXDEF $a $d $c count=$dn\" | tee -a class_ownership.txt\n      fi\n \
+        \   done\n  done\ndone\ncp class_ownership.txt \"$GITHUB_WORKSPACE/class_ownership.txt\"\
+        \n"
+    - name: Sign release APKs with the pinned test key (private verification only,
+        no release key)
+      run: 'BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+
+        REL=src/ONE/app/build/outputs/apk/release/app-release-unsigned.apk
+
+        TST=src/ONE/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+
+        "$BT/apksigner" sign --ks "$ONE_DEBUG_KEYSTORE" --ks-pass pass:android --key-pass
+        pass:android --ks-key-alias androiddebugkey --out /tmp/app-release-testsigned.apk
+        "$REL"
+
+        "$BT/apksigner" sign --ks "$ONE_DEBUG_KEYSTORE" --ks-pass pass:android --key-pass
+        pass:android --ks-key-alias androiddebugkey --out /tmp/app-release-androidTest.apk
+        "$TST"
+
+        "$BT/apksigner" verify --print-certs /tmp/app-release-testsigned.apk | tee
+        rel_cert.txt
+
+        "$BT/apksigner" verify --print-certs /tmp/app-release-androidTest.apk | tee
+        rel_test_cert.txt
+
+        CERT=$("$BT/apksigner" verify --print-certs /tmp/app-release-testsigned.apk
+        | grep ''SHA-256 digest'' | awk ''{print $NF}'')
+
+        test "$CERT" = "9612e672ee870aab4570e772dbb3685cf1551d2e09f0d5d45d497be962e15726"
+
+
+        sha256sum /tmp/app-release-testsigned.apk /tmp/app-release-androidTest.apk
+        | tee release_binary_identities.txt
+
+        stat -c "%s bytes %n" /tmp/app-release-testsigned.apk /tmp/app-release-androidTest.apk
+        | tee -a release_binary_identities.txt
+
+        '
+    - name: Vendor AAR hash correspondence vs shipped release APK .so files
+      run: 'set -x
+
+        curl -sSL -o /tmp/ff.aar https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/ffmpeg-kit-full/8.1.9/ffmpeg-kit-full-8.1.9.aar
+
+        sha1sum /tmp/ff.aar | tee aar_sha1.txt
+
+        echo "3b3a48be830ba68ce7cd19f5543b62637f451d50  /tmp/ff.aar" | sha1sum -c
+        -
+
+        # The APK''s ABI follows -Pabis (x86_64 here for the emulator legs), so
+
+        # compare against the matching ABI inside the vendor AAR; the AAR
+
+        # ships all four ABIs. The authoritative arm64 correspondence proof
+
+        # lives in the apk-audit workflow, which builds the shipped arm64 APK.
+
+        ABI=$(unzip -Z1 /tmp/app-release-testsigned.apk ''lib/*'' | cut -d/ -f2 |
+        sort -u | head -1)
+
+        echo "APK ABI: $ABI" | tee aar_hash_compare.txt
+
+        mkdir -p /tmp/aar /tmp/apkso
+
+        (cd /tmp/aar && unzip -q -o /tmp/ff.aar "jni/$ABI/*")
+
+        (cd /tmp/apkso && unzip -q -o /tmp/app-release-testsigned.apk "lib/$ABI/*")
+
+        for so in /tmp/aar/jni/"$ABI"/*.so; do n=$(basename "$so"); if [ -f "/tmp/apkso/lib/$ABI/$n"
+        ]; then a=$(sha256sum "$so" | awk ''{print $1}''); b=$(sha256sum "/tmp/apkso/lib/$ABI/$n"
+        | awk ''{print $1}''); [ "$a" = "$b" ] && echo "MATCH $n $a" || echo "MISMATCH
+        $n aar=$a apk=$b"; else echo "ABSENT-IN-APK $n"; fi; done | tee -a aar_hash_compare.txt
+
+        ! grep -q MISMATCH aar_hash_compare.txt
+
+        '
+    - name: Enable KVM and verify host support
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"''
+        | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm
+
+        if [ -e /dev/kvm ]; then echo "KVM present: hardware acceleration available";
+        else echo "KVM MISSING: emulator will be slow or fail"; fi
+
+        ls -l /dev/kvm || true
+
+        '
+    - name: Release-config runtime on API 34 emulator (dataSync FGS path)
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: default
+        heap-size: 512M
+        disk-size: 8000M
+        script: 'adb install -r /tmp/app-release-testsigned.apk
+
+          adb install -r /tmp/app-release-androidTest.apk
+
+          adb shell pm revoke in.pugalvel.one android.permission.POST_NOTIFICATIONS
+          || true
+
+          adb logcat -c
+
+          adb shell svc wifi disable
+
+          adb shell svc data disable
+
+          # Black-box UIAutomator gate against the actual minified+obfuscated
+
+          # release app (Java, framework+androidx.test only; Compose-based
+
+          # classes cannot resolve app-classpath types under obfuscation -
+
+          # run 42857968303 evidence - and keep their scope on debug builds).
+
+          # Each assertion group has its own invocation and result file.
+
+          # Cold reopen is forced externally after export instrumentation exits.
+
+          for method in t1_ordinaryLaunchShowsHome t2_toolAndSettingsNavigation t3_audioExportCompletesAndSaves;
+          do adb shell am instrument -w -r -e class "in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#$method"
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_${method}.txt
+          || true; done
+
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_reopen.properties
+          rel34_reopen.properties || true
+
+          OLD_PID=$(sed -n ''s/^pid=//p'' rel34_reopen.properties | tr -d ''\r'');
+          { echo "witnessPID=$OLD_PID"; echo "before-force-stop: $(adb shell pidof
+          in.pugalvel.one)"; adb shell am force-stop in.pugalvel.one; echo "after-force-stop:
+          $(adb shell pidof in.pugalvel.one)"; if [ -n "$OLD_PID" ]; then adb shell
+          "test ! -d /proc/$OLD_PID" && echo OLD_PID_GONE || echo OLD_PID_STILL_PRESENT;
+          else echo OLD_PID_WITNESS_MISSING; fi; } | tee rel34_process_boundary.txt
+
+          if grep -q ''OK (1 test)'' rel34_t3_audioExportCompletesAndSaves.txt &&
+          test -s rel34_reopen.properties; then adb shell am instrument -w -r -e class
+          in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t4_coldReopenKeepsCompletedExport
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t4_coldReopenKeepsCompletedExport.txt
+          || true; else echo ''BLOCKED: export phase did not produce a verified witness''
+          | tee rel34_t4_coldReopenKeepsCompletedExport.txt; fi
+
+          adb shell am instrument -w -r -e class in.pugalvel.one.ReleaseBlackBoxInstrumentedTest#t5_midExportCancelLeavesNoOutputAndNoCrash
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee rel34_t5_midExportCancelLeavesNoOutputAndNoCrash.txt
+          || true
+
+          cat rel34_t[1-5]_*.txt > rel34_blackbox.txt
+
+          timeout 30 adb logcat -d > rel34_logcat.txt || true
+
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/shots rel34_shots ||
+          true
+
+          adb pull /sdcard/Android/data/in.pugalvel.one/files/relbb_evidence.txt rel34_relbb_evidence.txt
+          || true
+
+          ! grep -q ''FAILURES!!!'' rel34_blackbox.txt
+
+          for f in rel34_t[1-5]_*.txt; do grep -q ''OK (1 test)'' "$f" || exit 1;
+          done
+
+          test "$(find . -maxdepth 1 -name ''rel34_t[1-5]_*.txt'' | wc -l)" -eq 5
+
+          grep -q ''^OLD_PID_GONE$'' rel34_process_boundary.txt
+
+          '
+    - name: Upload release-runtime evidence
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: actual-editor-by-release-evidence
+        path: 'source_binding.txt
+
+          class_ownership.txt
+
+          rel_cert.txt
+
+          rel_test_cert.txt
+
+          aar_sha1.txt
+
+          aar_hash_compare.txt
+
+          rel34_blackbox.txt
+
+          rel34_t*.txt
+
+          rel34_process_boundary.txt
+
+          rel34_reopen.properties
+
+          rel34_logcat.txt
+
+          rel34_shots
+
+          rel34_relbb_evidence.txt
+
+          rel35_blackbox.txt
+
+          rel35_t*.txt
+
+          rel35_process_boundary.txt
+
+          rel35_reopen.properties
+
+          rel35_logcat.txt
+
+          rel35_shots
+
+          rel35_relbb_evidence.txt
+
+
+          release_binary_identities.txt
+
+          '
+        retention-days: 7
+  ch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Unpack ONE source
+      run: 'mkdir -p src
+
+        unzip -q 1-one-app-source-v41ch.zip -d src
+
+        ls src/ONE
+
+        sha256sum 1-one-app-source-v41ch.zip | tee source_binding.txt
+
+        echo "93975b42d07392aa93028e52a5cbcf6179ce51a41a7f67a5e16497bad8b5033f  1-one-app-source-v41ch.zip"
         | sha256sum -c -
 
         echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
@@ -337,7 +639,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cg-coherent-release-runtime-evidence
+        name: actual-editor-ch-release-evidence
         path: 'source_binding.txt
 
           class_ownership.txt
