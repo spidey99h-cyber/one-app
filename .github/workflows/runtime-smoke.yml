@@ -1,4 +1,4 @@
-name: ONE db bounded direct waveform cancellation proof
+name: ONE dc bounded direct waveform cancellation proof
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: db-converter-settings-apks
+        name: dc-converter-settings-apks
         path: transfer
-        run-id: 43052197921
+        run-id: 43054594902
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q 3c868fc441abef8b73b9477c99e4294bf3fd13c840435a1f4cdc41d22b8647cb transfer/source_binding.txt
+        grep -q 01ab876c061217053f0ce7691b9ab7f15cf752bf59a2b329b0d0d8b9cfc7698f transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -70,20 +70,20 @@ jobs:
         target: google_apis
         heap-size: 512M
         disk-size: 6000M
-        script: 'adb install -r transfer/app-debug.apk
+        script: 'adc install -r transfer/app-debug.apk
 
-          adb install -r transfer/app-debug-androidTest.apk
+          adc install -r transfer/app-debug-androidTest.apk
 
-          adb shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
+          adc shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
 
-          adb logcat -c
+          adc logcat -c
 
-          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest
+          timeout 540 adc shell am instrument -w -r -e class in.pugalvel.one.WaveformStreamInstrumentedTest
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
-          adb logcat -d > queue_timeout_logcat.txt
+          adc logcat -d > queue_timeout_logcat.txt
 
-          adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
+          adc exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
           2> queue_capture_errors.txt
 
           grep -q "OK (2 tests)" queue_timeout.txt
@@ -93,7 +93,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: db-waveform-resource-evidence
+        name: dc-waveform-resource-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
