@@ -1,69 +1,133 @@
-name: ONE cm compile and transfer regression harness
-on:
-  workflow_dispatch: null
+name: ONE cm converter quality requests versus measured outputs
 permissions:
   contents: read
+  actions: read
 jobs:
-  trim:
+  quality:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-    - uses: actions/checkout@v4
-    - name: Verify exact candidate and unpack
-      run: 'echo ''1719120384d1ec6d5db1e3c721e3d1e3e47e309420973ab651d14058934563ac  1-one-app-source-v41cm.zip''
-        | sha256sum -c -
-
-        sha256sum 1-one-app-source-v41cm.zip > source_binding.txt
-
-        echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
-
-        mkdir -p src
-
-        unzip -q 1-one-app-source-v41cm.zip -d src
-
-        df -h | tee resource_before.txt
-
-        '
+    - uses: actions/download-artifact@v4
+      with:
+        name: cm-quality-apks
+        path: transfer
+        run-id: 42977958126
+        github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
         distribution: temurin
         java-version: '17'
-    - uses: gradle/actions/setup-gradle@v4
+    - name: Use existing Android command-line tools without retired tools package
+      run: 'SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager
+        | sort -V | tail -1)
+
+        test -n "$SDKMANAGER"
+
+        echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+        printf ''sdkmanager=%s\nANDROID_HOME=%s\n'' "$SDKMANAGER" "$ANDROID_HOME"
+        | tee sdk_setup.txt
+
+        '
+    - name: Validate transfer and install exact image
+      run: '(cd transfer && sha256sum -c apk_sha256.txt)
+
+        cat transfer/source_binding.txt
+
+        grep -q 1719120384d1ec6d5db1e3c721e3d1e3e47e309420973ab651d14058934563ac transfer/source_binding.txt
+
+        sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
+
+        '
+    - name: Non-destructive post-image capacity gate
+      run: '{ uname -a; free -h; df -h; df -B1 "$RUNNER_TEMP"; } | tee split_capacity.txt
+
+        AVAILABLE=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1 | tr -d '' '')
+
+        echo "available_after_image_bytes=$AVAILABLE required_bytes=8589934592" |
+        tee -a split_capacity.txt
+
+        test "$AVAILABLE" -ge 8589934592
+
+        '
+    - name: Enable KVM
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"''
+        | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm
+
+        '
+    - name: Native x86 converter request and quality effect gates, each kept independent
+      uses: reactivecircus/android-emulator-runner@v2
       with:
-        gradle-version: 9.6.0
-    - name: Decode approved private test signing key
-      env:
-        ONE_DEBUG_KEYSTORE_B64: ${{ secrets.ONE_DEBUG_KEYSTORE_B64 }}
-      run: 'test -n "$ONE_DEBUG_KEYSTORE_B64"
+        api-level: 34
+        arch: x86_64
+        target: google_apis
+        heap-size: 512M
+        disk-size: 6000M
+        script: 'adb install -r transfer/app-debug.apk
 
-        printf ''%s'' "$ONE_DEBUG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/one-debug.keystore"
+          adb install -r transfer/app-debug-androidTest.apk
 
-        echo "ONE_DEBUG_KEYSTORE=$RUNNER_TEMP/one-debug.keystore" >> "$GITHUB_ENV"
+          adb logcat -c
 
-        '
-    - name: Unit tests and debug instrumentation build
-      working-directory: src/ONE
-      run: gradle --no-daemon -Pabis=x86_64 testDebugUnitTest assembleDebug assembleDebugAndroidTest
-    - name: Bind exact built APKs
-      run: 'cp src/ONE/app/build/outputs/apk/debug/app-debug.apk .
+          timeout 210 adb shell am instrument -w -r -e cmass in.pugalvel.one.Media3QualityInstrumentedTest#explicitQualityRequestsPreventSameCodecRemux
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_request.txt
 
-        cp src/ONE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-        .
+          adb logcat -d > quality_request_logcat.txt
 
-        sha256sum app-debug.apk app-debug-androidTest.apk > apk_sha256.txt
+          adb exec-out run-as in.pugalvel.one cat files/media3_quality_capabilities.txt > quality_capabilities.txt
 
-        '
-    - uses: actions/upload-artifact@v4
+          timeout 210 adb shell am instrument -w -r -e cmass in.pugalvel.one.Media3QualityInstrumentedTest#requestedVideoQualityChangesMeasuredVideoPayload
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_video.txt
+
+          adb logcat -d > quality_video_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one cat files/media3_quality_measurements.txt
+          > quality_video_measurements.txt
+
+          adb exec-out run-as in.pugalvel.one cat cache/quality_200_48.mp4 > quality_video_low.mp4
+
+          adb exec-out run-as in.pugalvel.one cat cache/quality_1200_192.mp4 > quality_video_high.mp4
+
+          timeout 210 adb shell am instrument -w -r -e cmass in.pugalvel.one.Media3QualityInstrumentedTest#requestedAudioQualityChangesMeasuredAudioPayload
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_audio.txt
+
+          adb logcat -d > quality_audio_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one cat files/media3_quality_measurements.txt
+          > quality_audio_measurements.txt
+
+          adb exec-out run-as in.pugalvel.one cat cache/quality_200_48.mp4 > quality_audio_low.mp4
+
+          adb exec-out run-as in.pugalvel.one cat cache/quality_1200_192.mp4 > quality_audio_high.mp4
+
+          grep -q "OK (1 test)" quality_request.txt
+
+          grep -q "OK (1 test)" quality_video.txt
+
+          grep -q "OK (1 test)" quality_audio.txt
+
+          '
+    - name: Preserve evidence even if preflight or tests fail
       if: always()
+      uses: actions/upload-artifact@v4
       with:
-        name: cm-quality-apks
+        name: cm-converter-quality-evidence
         retention-days: 7
-        path: 'app-debug.apk
+        if-no-files-found: error
+        path: 'transfer/source_binding.txt
 
-          app-debug-androidTest.apk
+          transfer/apk_sha256.txt
 
-          apk_sha256.txt
+          quality_*
 
-          source_binding.txt
+          split_capacity.txt
 
-          src/ONE/app/build/test-results/testDebugUnitTest/*.xml'
+          '
+'on':
+  workflow_dispatch: null
