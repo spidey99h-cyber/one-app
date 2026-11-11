@@ -1,4 +1,4 @@
-name: ONE standalone libc jump primitive diagnostic
+name: ONE cf timeout delivery and destination regressions
 permissions:
   contents: read
   actions: read
@@ -9,15 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: cb-native-diagnostic-apks
+        name: cf-timeout-fix-apks
         path: transfer
-        run-id: 42940784269
-        github-token: ${{ github.token }}
-    - uses: actions/download-artifact@v4
-      with:
-        name: one-debug-apk
-        path: exact_by_arm64
-        run-id: 42933227278
+        run-id: 42950367644
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -42,17 +36,9 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        echo "06404b3fccad34cdcf70dd37e71ad154be5f91f6981d64eb31eaa7ba912ef832  transfer/app-debug.apk"
-        | sha256sum -c -
+        grep -q 78b34105ece5771bfcad4dbbbaa7a9f9e1f245289a6776b02a9a195b14f7efb9 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
-
-
-        echo "3d897b9c35a8372bde31ea91b6c29c704bc1b206d7576cf766309c11f96c7c35  exact_by_arm64/app-debug.apk"
-        | sha256sum -c -
-
-
-        (cd transfer && sha256sum -c jump_sha256.txt)
 
         '
     - name: Non-destructive post-image capacity gate
@@ -75,7 +61,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - name: Standalone libc setjmp/longjmp controls, exact by ARM64 versus x86
+    - name: Same API34 google_apis 6000M AVD, selected tests only
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 34
@@ -84,45 +70,94 @@ jobs:
         heap-size: 512M
         disk-size: 6000M
         script: '{ adb shell getprop ro.product.cpu.abilist; adb shell getprop ro.dalvik.vm.native.bridge;
-          } | tee boundary_abi.txt
+          adb shell getprop ro.enable.native.bridge.exec; } | tee emulator_abi.txt
+
+          adb install -r transfer/app-debug.apk
 
           adb install -r transfer/app-debug-androidTest.apk
 
-          for abi in arm64 x86; do if [ "$abi" = arm64 ]; then apk=exact_by_arm64/app-debug.apk;
-          else apk=transfer/app-debug.apk; fi; adb shell am force-stop in.pugalvel.one;
-          adb install -r "$apk" | tee "boundary_${abi}_install.txt"; adb push "transfer/jump/$abi/libonejmp.so"
-          /data/local/tmp/libonejmp.so; adb shell run-as in.pugalvel.one mkdir -p
-          files; adb shell run-as in.pugalvel.one cp /data/local/tmp/libonejmp.so
-          files/libonejmp.so; adb logcat -c; adb shell am instrument -w -r -e class
-          in.pugalvel.one.NativeJumpPrimitiveDiagnosticTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner
-          > "boundary_${abi}_jump_test.txt" 2>&1 || true; adb exec-out run-as in.pugalvel.one
-          cat files/native_jump_primitive.txt > "boundary_${abi}_jump_details.txt"
-          || true; adb logcat -d -t 5000 > "boundary_${abi}_jump_logcat.txt"; done
+          adb logcat -c
 
-          adb shell am force-stop in.pugalvel.one
+          adb shell svc wifi disable
+
+          adb shell svc data disable
+
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutDuringDeliveryPreservesCompleteDestination''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee timeout_during.txt
+
+
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#cancelHonoredBeforeDestinationWrite''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee cancel_before.txt
+
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#cancelDuringDeliveryLeavesCompleteFileAndReportsCompleted''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee cancel_during.txt
+
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#notificationTracksTheLiveDeliveringInterval''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee notification_interval.txt
+
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#savingPhasePixelsAreHonest''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee saving_pixels.txt
+
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.PreExportDestinationInstrumentedTest#realDocumentsUiDestinationReceivesIdenticalBytes''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee system_save.txt
+
+          mkdir -p selected_shots
+
+          for f in saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one
+          cat files/screenshots/$f.png > selected_shots/$f.png; done
+
+          for f in preexport_picker preexport_success; do adb exec-out run-as in.pugalvel.one
+          cat files/$f.png > selected_shots/$f.png; done
+
+          for f in delivery_robustness_checks preexport_checks; do adb exec-out run-as
+          in.pugalvel.one cat files/$f.txt > $f.txt; done
+
+          adb logcat -d -t 5000 > selected_logcat.txt
+
+          for f in timeout_during cancel_before cancel_during notification_interval
+          saving_pixels system_save; do grep -q ''OK (1 test)'' $f.txt; done
+
+          for f in saving_queue saving_notification preexport_picker preexport_success;
+          do test -s selected_shots/$f.png; done
 
           '
-    - name: Strict primitive assertions
-      if: always()
-      run: for abi in arm64 x86; do grep -q "OK (1 test)" "boundary_${abi}_jump_test.txt"
-        || exit 1; done
-    - name: Preserve exact differential evidence even on failure
+    - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: by-libc-jump-primitive-diagnostic
+        name: cf-timeout-delivery-regression-evidence
         retention-days: 7
         if-no-files-found: error
-        path: 'boundary_*
-
-          transfer/source_binding.txt
+        path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
           split_capacity.txt
 
+          notification_interval.txt
+
+          saving_pixels.txt
+
+          system_save.txt
+
+          delivery_robustness_checks.txt
+
+          preexport_checks.txt
+
+          selected_logcat.txt
+
+          selected_shots/
+
+          emulator_abi.txt
+
           sdk_setup.txt
 
-          transfer/jump_sha256.txt'
+          cancel_before.txt
+
+          cancel_during.txt
+
+          timeout_during.txt
+
+          '
 'on':
   workflow_dispatch: null
