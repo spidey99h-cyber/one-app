@@ -152,7 +152,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: exact-v40i-bu-upgrade-evidence
+        name: exact-v40i-by-image-upgrade-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'upgrade_*.txt
