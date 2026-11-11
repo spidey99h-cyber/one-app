@@ -1,4 +1,4 @@
-name: ONE co current negative and recovery routine coverage
+name: ONE co isolated real ENOSPC engine failure check
 permissions:
   contents: read
   actions: read
@@ -61,7 +61,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - name: Six independent negative and recovery gates
+    - name: Isolated actual emulator disk exhaustion with fixture cleanup
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 34
@@ -75,64 +75,39 @@ jobs:
 
           adb logcat -c
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#corruptedInputFailsHonestly
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_corrupt.txt
+          timeout 420 adb shell am instrument -w -r -e class in.pugalvel.one.DiskPressureInstrumentedTest#exportFailsHonestlyWhenDiskFull
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee disk_test.txt
 
-          adb logcat -d > negative_corrupt_logcat.txt
+          adb logcat -d > disk_logcat.txt
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#missingAudioTrackFailsHonestly
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_silent.txt
+          adb exec-out run-as in.pugalvel.one cat files/disk_pressure.txt > disk_pressure.txt
 
-          adb logcat -d > negative_silent_logcat.txt
+          adb shell df -k /data > disk_after.txt
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#unusualFilenameExports
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_filename.txt
+          adb shell run-as in.pugalvel.one ls -l files/diskfill.bin > disk_fill_after.txt
+          2>&1 || true
 
-          adb logcat -d > negative_filename_logcat.txt
+          grep -q "OK (1 test)" disk_test.txt
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#destinationUnavailableFailsHonestly
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_destination.txt
+          grep -q "enospc_hit=true" disk_pressure.txt
 
-          adb logcat -d > negative_destination_logcat.txt
+          grep -q "engine_result=Failure" disk_pressure.txt
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#lowStorageGateRefusesExport
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_storagegate.txt
-
-          adb logcat -d > negative_storagegate_logcat.txt
-
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.ProcessRecoveryInstrumentedTest#interruptedRunningJobIsMarkedFailedOnRecovery
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_recovery.txt
-
-          adb logcat -d > negative_recovery_logcat.txt
-
-          adb exec-out run-as in.pugalvel.one tar -cf - "cache/salida ä😀 out.m4a"
-          cache/corrupted_input.mp4 cache/noaudio_video_only.mp4 > negative_media.tar
-
-          grep -q "OK (1 test)" negative_corrupt.txt
-
-          grep -q "OK (1 test)" negative_silent.txt
-
-          grep -q "OK (1 test)" negative_filename.txt
-
-          grep -q "OK (1 test)" negative_destination.txt
-
-          grep -q "OK (1 test)" negative_storagegate.txt
-
-          grep -q "OK (1 test)" negative_recovery.txt
+          ! grep -q "diskfill.bin" disk_fill_after.txt || grep -q "No such file" disk_fill_after.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: co-negative-recovery-evidence
+        name: co-real-enospc-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
-          negative_*
+          disk_*
 
           split_capacity.txt'
 'on':
