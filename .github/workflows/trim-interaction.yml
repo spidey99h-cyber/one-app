@@ -1,4 +1,4 @@
-name: ONE cv converter controls estimates and actual preset evidence
+name: ONE cw exact lossless estimate assertion and pixels
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: cv-converter-settings-apks
+        name: cw-converter-settings-apks
         path: transfer
-        run-id: 43037749110
+        run-id: 43040970712
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q e566914b700c3e95a4bb7d81ace106339792f18d09724164ac69d3ade4d1c505 transfer/source_binding.txt
+        grep -q 786378ca69696782e25cdf34bdc81a6cd810125e3154c158ad493f59a9aa33f8 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -78,7 +78,7 @@ jobs:
 
           adb logcat -c
 
-          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.ConverterSettingsInstrumentedTest
+          timeout 540 adb shell am instrument -w -r -e class in.pugalvel.one.ConverterSettingsInstrumentedTest#losslessCodecInMkvDoesNotClaimNominalAudioSize
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
           adb logcat -d > queue_timeout_logcat.txt
@@ -86,14 +86,14 @@ jobs:
           adb exec-out run-as in.pugalvel.one tar -cf - files databases > queue_media.tar
           2> queue_capture_errors.txt
 
-          grep -q "OK (4 tests)" queue_timeout.txt
+          grep -q "OK (1 test)" queue_timeout.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cv-converter-controls-evidence
+        name: cw-lossless-estimate-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
