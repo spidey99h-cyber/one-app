@@ -1,4 +1,4 @@
-name: ONE cf timeout delivery and destination regressions
+name: ONE cg timeout queue delivery and destination regressions
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: cf-timeout-fix-apks
+        name: cg-timeout-fix-apks
         path: transfer
-        run-id: 42950367644
+        run-id: 42952510168
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q 78b34105ece5771bfcad4dbbbaa7a9f9e1f245289a6776b02a9a195b14f7efb9 transfer/source_binding.txt
+        grep -q c532a9355c76d4687cf01e1f233eff7f56e54f7d2e9972634906bf36ad97fe22 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -101,6 +101,13 @@ jobs:
           adb shell am instrument -w -r -e class ''in.pugalvel.one.PreExportDestinationInstrumentedTest#realDocumentsUiDestinationReceivesIdenticalBytes''
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee system_save.txt
 
+          adb shell am instrument -w -r -e class ''in.pugalvel.one.ForegroundTimeoutInstrumentedTest#timeoutFailsRunningAndQueuedDurablyAndAllowsNewExport''
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee timeout_manager.txt
+
+          adb exec-out run-as in.pugalvel.one cat files/timeout_manager_checks.txt
+          > timeout_manager_checks.txt
+
+
           mkdir -p selected_shots
 
           for f in saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one
@@ -114,7 +121,7 @@ jobs:
 
           adb logcat -d -t 5000 > selected_logcat.txt
 
-          for f in timeout_during cancel_before cancel_during notification_interval
+          for f in timeout_manager timeout_during cancel_before cancel_during notification_interval
           saving_pixels system_save; do grep -q ''OK (1 test)'' $f.txt; done
 
           for f in saving_queue saving_notification preexport_picker preexport_success;
@@ -125,7 +132,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cf-timeout-delivery-regression-evidence
+        name: cg-timeout-queue-delivery-regression-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
@@ -157,6 +164,11 @@ jobs:
           cancel_during.txt
 
           timeout_during.txt
+
+
+          timeout_manager.txt
+
+          timeout_manager_checks.txt
 
           '
 'on':
