@@ -1,5 +1,5 @@
-name: ONE cb standalone libc diagnostic harness compile (by product unchanged)
-'on':
+name: ONE cf compile and transfer regression harness
+on:
   workflow_dispatch: null
 permissions:
   contents: read
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''6a6e0ee0ed368641863fc5738cd8d375f6c4e32b8fb5d8171fba2b0eb58a65c5  1-one-app-source-v41cb-diagnostic.zip''
+      run: 'echo ''78b34105ece5771bfcad4dbbbaa7a9f9e1f245289a6776b02a9a195b14f7efb9  1-one-app-source-v41cf.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41cb-diagnostic.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41cf.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41cb-diagnostic.zip -d src
+        unzip -q 1-one-app-source-v41cf.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -53,19 +53,10 @@ jobs:
         sha256sum app-debug.apk app-debug-androidTest.apk > apk_sha256.txt
 
         '
-    - name: Compile standalone libc jump JNI controls with pinned NDK
-      run: "set -euxo pipefail\nSDKMANAGER=$(find \"$ANDROID_HOME/cmdline-tools\"\
-        \ -type f -name sdkmanager | sort -V | tail -1)\ntest -n \"$SDKMANAGER\"\n\
-        \"$SDKMANAGER\" 'ndk;27.2.12479018'\nNDK=\"$ANDROID_HOME/ndk/27.2.12479018\"\
-        \ntest -x \"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang\"\
-        \nmkdir -p jump/arm64 jump/x86\nfor spec in arm64:aarch64 x86:x86_64; do\n\
-        \  abi=${spec%:*}; target=${spec#*:}\n  \"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/${target}-linux-android26-clang\"\
-        \ -O2 -fPIC -shared src/ONE/diagnostics/jump_primitive.c -o \"jump/$abi/libonejmp.so\"\
-        \ndone\nsha256sum jump/*/*.so > jump_sha256.txt\n"
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: cb-native-diagnostic-apks
+        name: cf-timeout-fix-apks
         retention-days: 7
         path: 'app-debug.apk
 
@@ -75,8 +66,4 @@ jobs:
 
           source_binding.txt
 
-          src/ONE/app/build/test-results/testDebugUnitTest/*.xml
-
-          jump/
-
-          jump_sha256.txt'
+          src/ONE/app/build/test-results/testDebugUnitTest/*.xml'
