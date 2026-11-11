@@ -1,4 +1,4 @@
-name: ONE cn converter container and resolution coverage
+name: ONE cn strict merge and join control coverage
 permissions:
   contents: read
   actions: read
@@ -61,7 +61,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - name: Three independent existing converter gates with media readback
+    - name: Six independent strict decode control gates
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 34
@@ -75,48 +75,67 @@ jobs:
 
           adb logcat -c
 
-          timeout 300 adb shell am instrument -w -r -e class in.pugalvel.one.OptionMatrixInstrumentedTest#allAudioContainerChoicesMatchCodecAndPlay
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee coverage_audio.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.MergeControlsInstrumentedTest#replaceHonorsVolumeOffsetLoopAndKeepsFullVideo
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee controls_replace.txt
 
-          adb logcat -d > coverage_audio_logcat.txt
+          adb logcat -d > controls_replace_logcat.txt
 
-          timeout 300 adb shell am instrument -w -r -e class in.pugalvel.one.OptionMatrixInstrumentedTest#offeredVideoContainerDefaultsContainMatchingTracks
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee coverage_video.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.MergeControlsInstrumentedTest#finiteLoopReadsMediaStoreUrisAndCleansPlaylist
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee controls_uri.txt
 
-          adb logcat -d > coverage_video_logcat.txt
+          adb logcat -d > controls_uri_logcat.txt
 
-          timeout 300 adb shell am instrument -w -r -e class in.pugalvel.one.EngineMatrixInstrumentedTest#convertHalfResolution
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee coverage_resolution.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.MergeControlsInstrumentedTest#mixHonorsOriginalVolumeAndHandlesVideoWithoutAudio
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee controls_mix.txt
 
-          adb logcat -d > coverage_resolution_logcat.txt
+          adb logcat -d > controls_mix_logcat.txt
 
-          adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt
-          > coverage_container_states.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.CrossfadeChainInstrumentedTest#threeTracksOverlapAtBothJoinsAndDecodeFully
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee controls_crossfade.txt
 
-          adb exec-out run-as in.pugalvel.one tar -cf - cache/matrix_audio.mp3 cache/matrix_audio.aac
-          cache/matrix_audio.m4a cache/matrix_audio.wav cache/matrix_audio.flac cache/matrix_audio.ogg
-          cache/matrix_video.mp4 cache/matrix_video.mov cache/matrix_video.mkv cache/matrix_video.webm
-          cache/matrix_video.avi cache/matrix_convert.mp4 > coverage_media.tar
+          adb logcat -d > controls_crossfade_logcat.txt
 
-          grep -q "OK (1 test)" coverage_audio.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.VideoJoinNormalizationInstrumentedTest#sameMimeIncompatibleVideoIsPaddedAndMissingAudioBecomesSilence
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee controls_videojoin.txt
 
-          grep -q "OK (1 test)" coverage_video.txt
+          adb logcat -d > controls_videojoin_logcat.txt
 
-          grep -q "OK (1 test)" coverage_resolution.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.AudioJoinCompatibilityInstrumentedTest#sameMimeDifferentSampleRatesAreNormalizedAndOutputIsRealPcmWav
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee controls_audiojoin.txt
+
+          adb logcat -d > controls_audiojoin_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one tar -cf - files/merge_controls.txt files/merge_saf_controls.txt
+          files/merge_mix_controls.txt files/crossfade_chain.txt files/video_join_normalization.txt
+          files/video_join_frame_0.png files/video_join_frame_1.png files/audio_join_compatibility.txt
+          cache/chain_result.m4a cache/video_join_normalized.mp4 cache/audio_join.wav
+          cache/audio_join_copy.wav cache/merge_saf_result.mp4 cache/merge_controls_full.mp4 cache/merge_controls_quarter.mp4 cache/merge_controls_mute.mp4 cache/merge_controls_loop.mp4 cache/mix_controls_original.mp4 cache/mix_controls_mute.mp4 cache/mix_controls_no_original_track.mp4 > controls_evidence.tar
+
+          grep -q "OK (1 test)" controls_replace.txt
+
+          grep -q "OK (1 test)" controls_uri.txt
+
+          grep -q "OK (1 test)" controls_mix.txt
+
+          grep -q "OK (1 test)" controls_crossfade.txt
+
+          grep -q "OK (1 test)" controls_videojoin.txt
+
+          grep -q "OK (1 test)" controls_audiojoin.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cn-converter-container-evidence
+        name: cn-merge-join-control-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
-          coverage_*
+          controls_*
 
           split_capacity.txt'
 'on':
