@@ -1,5 +1,5 @@
-name: ONE cw compile and transfer regression harness
-on:
+name: ONE cx functional precise-cut quality compile
+true:
   workflow_dispatch: null
 permissions:
   contents: read
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''786378ca69696782e25cdf34bdc81a6cd810125e3154c158ad493f59a9aa33f8  1-one-app-source-v41cw.zip''
+      run: 'echo ''f892b6182d73dcdae4280c998428ca3efd22ea5510e6a56f655c63438acbb7a9  1-one-app-source-v41cx.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41cw.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41cx.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41cw.zip -d src
+        unzip -q 1-one-app-source-v41cx.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: cw-converter-settings-apks
+        name: cx-converter-settings-apks
         retention-days: 7
         path: 'app-debug.apk
 
