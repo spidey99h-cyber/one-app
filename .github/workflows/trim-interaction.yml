@@ -1,4 +1,4 @@
-name: ONE ct observed versus prior timeout boundary diagnostics
+name: ONE cu paired precommit and actual writing timeout boundary diagnostic
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: ct-quality-apks
+        name: cu-quality-apks
         path: transfer
-        run-id: 43027089316
+        run-id: 43030133843
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -36,7 +36,7 @@ jobs:
 
         cat transfer/source_binding.txt
 
-        grep -q cbc2c015cd44658bc3d0897123c98ce77243c2ee31ff53e5506a7313e82a838d transfer/source_binding.txt
+        grep -q fd4a224275a0dab9c713086cf03525dc93209c754a56e203e9a709db764dee34 transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -77,7 +77,7 @@ jobs:
 
           adb logcat -c
 
-          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutDuringDeliveryPreservesCompleteDestination,in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutAfterObservedDestinationBytesPreservesCompleteDestination
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutWhileSavingBeforeCommitLeavesDestinationUntouched,in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutAfterObservedDestinationBytesPreservesCompleteDestination
           in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_timeout.txt
 
           adb logcat -d > queue_timeout_logcat.txt
@@ -92,7 +92,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: ct-timeout-boundary-diagnostic
+        name: cu-paired-timeout-boundary-diagnostic
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
