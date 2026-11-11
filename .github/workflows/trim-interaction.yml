@@ -1,4 +1,4 @@
-name: ONE co converter frame-rate and codec alternatives
+name: ONE co current negative and recovery routine coverage
 permissions:
   contents: read
   actions: read
@@ -61,7 +61,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - name: Two independent alternative control matrices with per-case evidence
+    - name: Six independent negative and recovery gates
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 34
@@ -75,36 +75,64 @@ jobs:
 
           adb logcat -c
 
-          timeout 600 adb shell am instrument -w -r -e class in.pugalvel.one.ConverterAlternativesInstrumentedTest#allExplicitFrameRateChoicesReachOutput
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee alternatives_fps.txt
+          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#corruptedInputFailsHonestly
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_corrupt.txt
 
-          adb logcat -d > alternatives_fps_logcat.txt
+          adb logcat -d > negative_corrupt_logcat.txt
 
-          timeout 600 adb shell am instrument -w -r -e class in.pugalvel.one.ConverterAlternativesInstrumentedTest#allOfferedAlternativeCodecPairsReachOutput
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee alternatives_codecs.txt
+          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#missingAudioTrackFailsHonestly
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_silent.txt
 
-          adb logcat -d > alternatives_codecs_logcat.txt
+          adb logcat -d > negative_silent_logcat.txt
 
-          adb exec-out run-as in.pugalvel.one tar -cf - files/converter_alternatives
-          > alternatives_media.tar
+          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#unusualFilenameExports
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_filename.txt
 
-          grep -q "OK (1 test)" alternatives_fps.txt
+          adb logcat -d > negative_filename_logcat.txt
 
-          grep -q "OK (1 test)" alternatives_codecs.txt
+          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#destinationUnavailableFailsHonestly
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_destination.txt
+
+          adb logcat -d > negative_destination_logcat.txt
+
+          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.NegativePathInstrumentedTest#lowStorageGateRefusesExport
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_storagegate.txt
+
+          adb logcat -d > negative_storagegate_logcat.txt
+
+          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.ProcessRecoveryInstrumentedTest#interruptedRunningJobIsMarkedFailedOnRecovery
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee negative_recovery.txt
+
+          adb logcat -d > negative_recovery_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one tar -cf - "cache/salida ä😀 out.m4a"
+          cache/corrupted_input.mp4 cache/noaudio_video_only.mp4 > negative_media.tar
+
+          grep -q "OK (1 test)" negative_corrupt.txt
+
+          grep -q "OK (1 test)" negative_silent.txt
+
+          grep -q "OK (1 test)" negative_filename.txt
+
+          grep -q "OK (1 test)" negative_destination.txt
+
+          grep -q "OK (1 test)" negative_storagegate.txt
+
+          grep -q "OK (1 test)" negative_recovery.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: co-converter-alternatives-evidence
+        name: co-negative-recovery-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
-          alternatives_*
+          negative_*
 
           split_capacity.txt'
 'on':
