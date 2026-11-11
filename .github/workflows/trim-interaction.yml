@@ -1,4 +1,4 @@
-name: ONE ci compile and transfer regression harness
+name: ONE cj compile and transfer regression harness
 on:
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''58983f2c88656a29c46d9ec92229a96aa1a2bf9863284fd552f377fe0946ce30  1-one-app-source-v41ci.zip''
+      run: 'echo ''aec44da4eaef726ec13abfda83501c0e93e7fd31cb1473c1c7ed1cccb00cc57d  1-one-app-source-v41cj.zip''
         | sha256sum -c -
 
-        sha256sum 1-one-app-source-v41ci.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41cj.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 1-one-app-source-v41ci.zip -d src
+        unzip -q 1-one-app-source-v41cj.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: ci-quality-apks
+        name: cj-quality-apks
         retention-days: 7
         path: 'app-debug.apk
 
