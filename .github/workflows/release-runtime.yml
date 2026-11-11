@@ -1,4 +1,4 @@
-name: ONE by-product API35 system timeout diagnostic
+name: ONE cf API35 system timeout diagnostic
 permissions:
   contents: read
 jobs:
@@ -11,13 +11,13 @@ jobs:
     - name: Unpack ONE source
       run: 'mkdir -p src
 
-        unzip -q 1-one-app-source-v41ce-timeout-diagnostic.zip -d src
+        unzip -q 1-one-app-source-v41cf.zip -d src
 
         ls src/ONE
 
-        sha256sum 1-one-app-source-v41ce-timeout-diagnostic.zip | tee source_binding.txt
+        sha256sum 1-one-app-source-v41cf.zip | tee source_binding.txt
 
-        echo "44a47d8ef14b150a32875181705dab05e9142cd5b9a97bc5f54f3f994277f72a  1-one-app-source-v41ce-timeout-diagnostic.zip"
+        echo "78b34105ece5771bfcad4dbbbaa7a9f9e1f245289a6776b02a9a195b14f7efb9  1-one-app-source-v41cf.zip"
         | sha256sum -c -
 
         echo "workflow commit=$GITHUB_SHA" | tee -a source_binding.txt
@@ -175,7 +175,7 @@ jobs:
         ls -l /dev/kvm || true
 
         '
-    - name: API35 system mediaProcessing timeout with unchanged by product
+    - name: API35 system mediaProcessing timeout with new cf timeout handling
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 35
@@ -240,7 +240,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: by-product-api35-system-timeout
+        name: cf-api35-system-timeout
         path: 'source_binding.txt
 
           class_ownership.txt
