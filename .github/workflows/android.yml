@@ -1,4 +1,4 @@
-name: ONE dc functional precise-cut quality compile
+name: ONE de functional precise-cut quality compile
 'on':
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''01ab876c061217053f0ce7691b9ab7f15cf752bf59a2b329b0d0d8b9cfc7698f  2-one-app-source-v41dc.zip''
+      run: 'echo ''37fe61675f04447c6263e8f4684debc27ae66b070f079dd14df9b5a19e4826d5  2-one-app-source-v41de.zip''
         | sha256sum -c -
 
-        sha256sum 2-one-app-source-v41dc.zip > source_binding.txt
+        sha256sum 2-one-app-source-v41de.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 2-one-app-source-v41dc.zip -d src
+        unzip -q 2-one-app-source-v41de.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: dc-converter-settings-apks
+        name: de-converter-settings-apks
         retention-days: 7
         path: 'app-debug.apk
 
