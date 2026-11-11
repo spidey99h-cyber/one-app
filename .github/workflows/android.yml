@@ -1,4 +1,4 @@
-name: ONE cx functional precise-cut quality compile
+name: ONE cy functional precise-cut quality compile
 'on':
   workflow_dispatch: null
 permissions:
@@ -10,16 +10,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Verify exact candidate and unpack
-      run: 'echo ''f892b6182d73dcdae4280c998428ca3efd22ea5510e6a56f655c63438acbb7a9  2-one-app-source-v41cx.zip''
+      run: 'echo ''ce9d126f5dd7caff5cd51e9b0c05000be6b4c973478143af8e3e47bc0fbd7489  1-one-app-source-v41cy.zip''
         | sha256sum -c -
 
-        sha256sum 2-one-app-source-v41cx.zip > source_binding.txt
+        sha256sum 1-one-app-source-v41cy.zip > source_binding.txt
 
         echo "workflow commit=$GITHUB_SHA" >> source_binding.txt
 
         mkdir -p src
 
-        unzip -q 2-one-app-source-v41cx.zip -d src
+        unzip -q 1-one-app-source-v41cy.zip -d src
 
         df -h | tee resource_before.txt
 
@@ -56,7 +56,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: cx-converter-settings-apks
+        name: cy-converter-settings-apks
         retention-days: 7
         path: 'app-debug.apk
 
