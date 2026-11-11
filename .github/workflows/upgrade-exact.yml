@@ -1,4 +1,4 @@
-name: ONE exact published v40i to bu in-place preservation
+name: ONE exact v40i to bu IMAGE fixture preservation
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,9 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: bw-split-runtime-apks
+        name: by-split-runtime-apks
         path: harness
-        run-id: 42926912466
+        run-id: 42930211264
         github-token: ${{ github.token }}
     - uses: actions/download-artifact@v4
       with:
@@ -94,7 +94,7 @@ jobs:
 
           adb shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
 
-          adb shell am instrument -w -r -e class in.pugalvel.one.FilesRestartSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell am instrument -w -r -e migrationImage true -e class in.pugalvel.one.FilesRestartSetupTest in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner
           | tee upgrade_setup.txt
 
           adb exec-out run-as in.pugalvel.one cat files/files_restart_state.txt > upgrade_old_state.txt
