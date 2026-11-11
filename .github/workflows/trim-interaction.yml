@@ -1,4 +1,4 @@
-name: ONE cn isolated FFmpeg quality comparison
+name: ONE cn converter container and resolution coverage
 permissions:
   contents: read
   actions: read
@@ -61,7 +61,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - name: Native x86 converter request and quality effect gates, each kept independent
+    - name: Three independent existing converter gates with media readback
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 34
@@ -75,36 +75,49 @@ jobs:
 
           adb logcat -c
 
-          timeout 210 adb shell am instrument -w -r -e class in.pugalvel.one.Media3QualityInstrumentedTest#ffmpegQualityRequestsHaveMeasuredVideoAndAudioEffects
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee quality_ffmpeg.txt
+          timeout 300 adb shell am instrument -w -r -e class in.pugalvel.one.OptionMatrixInstrumentedTest#allAudioContainerChoicesMatchCodecAndPlay
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee coverage_audio.txt
 
-          adb logcat -d > quality_ffmpeg_logcat.txt
+          adb logcat -d > coverage_audio_logcat.txt
 
-          adb exec-out run-as in.pugalvel.one cat files/media3_quality_measurements.txt
-          > quality_ffmpeg_measurements.txt
+          timeout 300 adb shell am instrument -w -r -e class in.pugalvel.one.OptionMatrixInstrumentedTest#offeredVideoContainerDefaultsContainMatchingTracks
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee coverage_video.txt
 
-          adb exec-out run-as in.pugalvel.one cat cache/quality_200_48.mp4 > quality_ffmpeg_low.mp4
+          adb logcat -d > coverage_video_logcat.txt
 
-          adb exec-out run-as in.pugalvel.one cat cache/quality_1200_192.mp4 > quality_ffmpeg_high.mp4
+          timeout 300 adb shell am instrument -w -r -e class in.pugalvel.one.EngineMatrixInstrumentedTest#convertHalfResolution
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee coverage_resolution.txt
 
-          grep -q "OK (1 test)" quality_ffmpeg.txt
+          adb logcat -d > coverage_resolution_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one cat files/screenshots/container_matrix.txt
+          > coverage_container_states.txt
+
+          adb exec-out run-as in.pugalvel.one tar -cf - cache/matrix_audio.mp3 cache/matrix_audio.aac
+          cache/matrix_audio.m4a cache/matrix_audio.wav cache/matrix_audio.flac cache/matrix_audio.ogg
+          cache/matrix_video.mp4 cache/matrix_video.mov cache/matrix_video.mkv cache/matrix_video.webm
+          cache/matrix_video.avi cache/matrix_convert.mp4 > coverage_media.tar
+
+          grep -q "OK (1 test)" coverage_audio.txt
+
+          grep -q "OK (1 test)" coverage_video.txt
+
+          grep -q "OK (1 test)" coverage_resolution.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cn-ffmpeg-quality-evidence
+        name: cn-converter-container-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
-          quality_*
+          coverage_*
 
-          split_capacity.txt
-
-          '
+          split_capacity.txt'
 'on':
   workflow_dispatch: null
