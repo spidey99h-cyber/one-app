@@ -1,5 +1,5 @@
 name: ONE cb standalone libc diagnostic harness compile (by product unchanged)
-true:
+'on':
   workflow_dispatch: null
 permissions:
   contents: read
