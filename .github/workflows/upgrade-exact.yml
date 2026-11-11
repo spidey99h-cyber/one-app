@@ -99,6 +99,12 @@ jobs:
 
           adb exec-out run-as in.pugalvel.one cat files/files_restart_state.txt > upgrade_old_state.txt
 
+          adb logcat -d -t 10000 > upgrade_setup_logcat.txt
+
+          adb shell dumpsys activity exit-info in.pugalvel.one > upgrade_setup_exitinfo.txt
+
+          adb shell dumpsys activity services in.pugalvel.one > upgrade_setup_services.txt
+
           grep -q ''OK (1 test)'' upgrade_setup.txt
 
           python upgrade_settings.py before
