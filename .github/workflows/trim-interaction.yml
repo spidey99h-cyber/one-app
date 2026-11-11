@@ -1,4 +1,4 @@
-name: ONE cq deterministic 4096-byte truncation controls
+name: ONE cq queue and delivery integrity regressions
 permissions:
   contents: read
   actions: read
@@ -61,7 +61,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - name: Distinct 4096-byte and short valid controls
+    - name: Four independent queue delivery controls
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 34
@@ -73,39 +73,55 @@ jobs:
 
           adb install -r transfer/app-debug-androidTest.apk
 
+          adb shell pm grant in.pugalvel.one android.permission.POST_NOTIFICATIONS
+
           adb logcat -c
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.OutputIntegrityInstrumentedTest#real4096ByteTruncationCannotBeReportedAsValidOutput
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee integrity_4096.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.QueueFlowInstrumentedTest#queuePipelineEndToEnd
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_pipeline.txt
 
-          adb logcat -d > integrity_4096_logcat.txt
+          adb logcat -d > queue_pipeline_logcat.txt
 
-          timeout 150 adb shell am instrument -w -r -e class in.pugalvel.one.OutputIntegrityInstrumentedTest#realTruncationRejectedAndValidShortOutputAcceptedWithoutMutation
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee integrity_short.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#midDeliveryWriteFailureIsHonestAndKeepsDestination
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_providerfailure.txt
 
-          adb logcat -d > integrity_short_logcat.txt
+          adb logcat -d > queue_providerfailure_logcat.txt
 
-          adb exec-out run-as in.pugalvel.one tar -cf - files/integrity_complete.m4a
-          files/integrity_4096.m4a files/integrity_4096_controls.txt files/integrity_short.m4a
-          files/integrity_truncated.m4a files/output_integrity_controls.txt > integrity_media.tar
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#cancelHonoredBeforeDestinationWrite
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_prewritecancel.txt
 
-          grep -q "OK (1 test)" integrity_4096.txt
+          adb logcat -d > queue_prewritecancel_logcat.txt
 
-          grep -q "OK (1 test)" integrity_short.txt
+          timeout 240 adb shell am instrument -w -r -e class in.pugalvel.one.DeliveryRobustnessInstrumentedTest#lowStorageGateFailsBeforeEngineAndRecovers
+          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee queue_storage.txt
+
+          adb logcat -d > queue_storage_logcat.txt
+
+          adb exec-out run-as in.pugalvel.one tar -cf - files/delivery_robustness_checks.txt
+          /sdcard/Android/data/in.pugalvel.one/files/exports/queue_out_1.m4a /sdcard/Android/data/in.pugalvel.one/files/exports/queue_out_2.m4a
+          /sdcard/Android/data/in.pugalvel.one/files/exports/queue_out_4.m4a > queue_media.tar
+
+          grep -q "OK (1 test)" queue_pipeline.txt
+
+          grep -q "OK (1 test)" queue_providerfailure.txt
+
+          grep -q "OK (1 test)" queue_prewritecancel.txt
+
+          grep -q "OK (1 test)" queue_storage.txt
 
           '
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cq-truncation-control-evidence
+        name: cq-queue-integrity-regression-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
-          integrity_*
+          queue_*
 
           split_capacity.txt'
 'on':
