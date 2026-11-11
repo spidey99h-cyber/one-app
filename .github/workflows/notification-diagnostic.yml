@@ -1,4 +1,4 @@
-name: ONE cg timeout queue delivery and destination regressions
+name: ONE by versus ch moving-layout trim control
 permissions:
   contents: read
   actions: read
@@ -9,9 +9,15 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: cg-timeout-fix-apks
+        name: ch-timeout-fix-apks
         path: transfer
-        run-id: 42952510168
+        run-id: 42956136619
+        github-token: ${{ github.token }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: bx-split-runtime-apks
+        path: baseline
+        run-id: 42929014854
         github-token: ${{ github.token }}
     - uses: actions/setup-java@v4
       with:
@@ -34,9 +40,12 @@ jobs:
     - name: Validate transfer and install exact image
       run: '(cd transfer && sha256sum -c apk_sha256.txt)
 
-        cat transfer/source_binding.txt
+        (cd baseline && sha256sum -c apk_sha256.txt)
 
-        grep -q c532a9355c76d4687cf01e1f233eff7f56e54f7d2e9972634906bf36ad97fe22 transfer/source_binding.txt
+        echo ''06404b3fccad34cdcf70dd37e71ad154be5f91f6981d64eb31eaa7ba912ef832  baseline/app-debug.apk''
+        | sha256sum -c -
+
+        cat transfer/source_binding.txt
 
         sdkmanager ''system-images;android-34;google_apis;x86_64'' ''emulator''
 
@@ -69,107 +78,48 @@ jobs:
         target: google_apis
         heap-size: 512M
         disk-size: 6000M
-        script: '{ adb shell getprop ro.product.cpu.abilist; adb shell getprop ro.dalvik.vm.native.bridge;
-          adb shell getprop ro.enable.native.bridge.exec; } | tee emulator_abi.txt
-
-          adb install -r transfer/app-debug.apk
-
-          adb install -r transfer/app-debug-androidTest.apk
-
-          adb logcat -c
-
-          adb shell svc wifi disable
-
-          adb shell svc data disable
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#timeoutDuringDeliveryPreservesCompleteDestination''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee timeout_during.txt
-
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#cancelHonoredBeforeDestinationWrite''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee cancel_before.txt
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#cancelDuringDeliveryLeavesCompleteFileAndReportsCompleted''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee cancel_during.txt
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#notificationTracksTheLiveDeliveringInterval''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee notification_interval.txt
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.DeliveryRobustnessInstrumentedTest#savingPhasePixelsAreHonest''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee saving_pixels.txt
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.PreExportDestinationInstrumentedTest#realDocumentsUiDestinationReceivesIdenticalBytes''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee system_save.txt
-
-          adb shell am instrument -w -r -e class ''in.pugalvel.one.ForegroundTimeoutInstrumentedTest#timeoutFailsRunningAndQueuedDurablyAndAllowsNewExport''
-          in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee timeout_manager.txt
-
-          adb exec-out run-as in.pugalvel.one cat files/timeout_manager_checks.txt
-          > timeout_manager_checks.txt
-
-
-          mkdir -p selected_shots
-
-          for f in saving_queue saving_notification; do adb exec-out run-as in.pugalvel.one
-          cat files/screenshots/$f.png > selected_shots/$f.png; done
-
-          for f in preexport_picker preexport_success; do adb exec-out run-as in.pugalvel.one
-          cat files/$f.png > selected_shots/$f.png; done
-
-          for f in delivery_robustness_checks preexport_checks; do adb exec-out run-as
-          in.pugalvel.one cat files/$f.txt > $f.txt; done
-
-          adb logcat -d -t 5000 > selected_logcat.txt
-
-          for f in timeout_manager timeout_during cancel_before cancel_during notification_interval
-          saving_pixels system_save; do grep -q ''OK (1 test)'' $f.txt; done
-
-          for f in saving_queue saving_notification preexport_picker preexport_success;
-          do test -s selected_shots/$f.png; done
-
-          '
+        script: "if [ '${{ matrix.candidate }}' = by ]; then adb install -r baseline/app-debug.apk;\
+          \ else adb install -r transfer/app-debug.apk; fi\nadb install -r transfer/app-debug-androidTest.apk\n\
+          adb logcat -c\nadb shell am instrument -w -r -e class in.pugalvel.one.TrimScrollInteractionInstrumentedTest#movingSliderTrackScrollPreservesFullHourRange\
+          \ in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee moving_track.txt\n\
+          adb exec-out run-as in.pugalvel.one cat files/trim_moving_track_after.png\
+          \ > moving_track.png\nadb logcat -d > moving_track_logcat.txt\nif [ '${{\
+          \ matrix.candidate }}' = ch ]; then\n  adb shell am instrument -w -r -e\
+          \ class in.pugalvel.one.TrimScrollInteractionInstrumentedTest#verticalPreservesRangeAndHorizontalAndTapStillTrim\
+          \ in.pugalvel.one.test/androidx.test.runner.AndroidJUnitRunner | tee deliberate_controls.txt\n\
+          \  adb exec-out run-as in.pugalvel.one cat files/trim_guard_evidence.txt\
+          \ > trim_guard_evidence.txt\n  for f in guard_before guard_after horizontal\
+          \ tap accessibility;do adb exec-out run-as in.pugalvel.one cat files/trim_$f.png\
+          \ > trim_$f.png;done\n  grep -q 'OK (1 test)' moving_track.txt\n  grep -q\
+          \ 'OK (1 test)' deliberate_controls.txt\nelse\n  grep -q 'FAILURES!!!' moving_track.txt\n\
+          \  grep -q 'expected:<0.0> but was:' moving_track.txt\nfi\n"
     - name: Preserve evidence even if preflight or tests fail
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: cg-timeout-queue-delivery-regression-evidence
+        name: trim-moving-${{ matrix.candidate }}-evidence
         retention-days: 7
         if-no-files-found: error
         path: 'transfer/source_binding.txt
 
           transfer/apk_sha256.txt
 
+          baseline/apk_sha256.txt
+
+          moving_track*
+
+          deliberate_controls.txt
+
+          trim_*
+
           split_capacity.txt
 
-          notification_interval.txt
-
-          saving_pixels.txt
-
-          system_save.txt
-
-          delivery_robustness_checks.txt
-
-          preexport_checks.txt
-
-          selected_logcat.txt
-
-          selected_shots/
-
-          emulator_abi.txt
-
-          sdk_setup.txt
-
-          cancel_before.txt
-
-          cancel_during.txt
-
-          timeout_during.txt
-
-
-          timeout_manager.txt
-
-          timeout_manager_checks.txt
-
           '
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+        - by
+        - ch
 'on':
   workflow_dispatch: null
