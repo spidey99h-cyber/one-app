@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Download candidate build artifacts from run 42933227278
+      - name: Download candidate build artifacts from run 42964187989
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 42933227278
+          run-id: 42964187989
           path: cand
 
       - name: Audit candidate APKs
@@ -34,15 +34,15 @@ jobs:
           echo "DBG=$DBG REL=$REL AAB=$AAB MAP=$MAP" | tee audit_paths.txt
           sha256sum "$DBG" "$REL" "$AAB" "$MAP" | tee audit_sha256.txt
           stat -c '%s bytes %n' "$DBG" "$REL" "$AAB" "$MAP" | tee -a audit_sha256.txt
-          echo "3d897b9c35a8372bde31ea91b6c29c704bc1b206d7576cf766309c11f96c7c35  $DBG" | sha256sum -c -
-          echo "75f5ff7c3a25dc96eb72d1026a3e7a54ae3231660d91afa77e09e6bf47635876  $REL" | sha256sum -c -
-          echo "2d929c7a4fbb3dac80092301e4c2e216d95c7f6805fac9b844e04b31266f0c8b  $AAB" | sha256sum -c -
-          echo "1726aa2f5b4636610a8e7d6891258febdfce6402311917e4f581cbed01179d14  $MAP" | sha256sum -c -
+          echo "68ecf45fc1337a0879faeb1847971449e6508196f15f59cfc89d40ce33f2540d  $DBG" | sha256sum -c -
+          echo "0cf43342beba77c876acf4cd797cf1caa5e39d7433adb1a118476f0566298c6e  $REL" | sha256sum -c -
+          echo "a56aa3c5060f584e29733927b57c9fd74b3231380f5adde449eea65c720a4f42  $AAB" | sha256sum -c -
+          echo "da348fe107061258b4552411df56e11687999b421443f37c41e370fc9920221a  $MAP" | sha256sum -c -
           test "$(stat -c %s "$DBG")" -eq 50412712
           test "$(stat -c %s "$REL")" -eq 34771903
-          test "$(stat -c %s "$AAB")" -eq 22238367
-          test "$(stat -c %s "$MAP")" -eq 56897245
-          grep -q '^2cad5ce3a730a76500cc6a044235f65e80b5c95f4cf3bd6195589cdc501d23c7  1-one-app-source-v41by.zip$' cand/one-build-verification-evidence/source_binding.txt
+          test "$(stat -c %s "$AAB")" -eq 22240073
+          test "$(stat -c %s "$MAP")" -eq 56914453
+          grep -q '^93975b42d07392aa93028e52a5cbcf6179ce51a41a7f67a5e16497bad8b5033f  1-one-app-source-v41ch.zip$' cand/one-build-verification-evidence/source_binding.txt
           cp cand/one-build-verification-evidence/source_binding.txt audit_source_binding.txt
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "$DBG" | tee audit_debug_cert.txt
